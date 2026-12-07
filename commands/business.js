@@ -6,9 +6,10 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const botConfig = require('../lib/botConfig');
 const { actions } = require('../server/actions');
+const runtime = require('../lib/runtime');
 
 const COMMANDS = ['bizmenu', 'setprefix', 'setemoji', 'statusemoji', 'autoreply', 'setai', 'business', 'biz', 'antiviewonce', 'antivv',
-    'alwaysonline', 'pausebot', 'resumebot', 'botconfig', 'apitoken', 'save', 'autostatusreact', 'getsession', 'exportconfig', 'dashboard'];
+    'alwaysonline', 'pausebot', 'resumebot', 'botconfig', 'apitoken', 'save', 'autostatusreact', 'getsession', 'exportconfig', 'dashboard', 'app'];
 
 const onOff = v => (/^(on|enable|true|yes|1)$/i.test(v) ? true : /^(off|disable|false|no|0)$/i.test(v) ? false : null);
 const yes = b => (b ? '✅ ON' : '❌ OFF');
@@ -66,7 +67,7 @@ ${p}antidelete on/off [chat|owner]
 ${p}antiviewonce on/off [chat|owner]
 ${p}alwaysonline on/off
 ${p}save  (reply to a status to save it)
-${p}botconfig | ${p}apitoken | ${p}dashboard
+${p}botconfig | ${p}apitoken | ${p}app (phone app link)
 
 *Backup (Heroku)*
 ${p}getsession   (SESSION_ID, sent to your own chat)
@@ -297,7 +298,8 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
             case 'apitoken': {
                 const self = sock.user.id.split(':')[0] + '@s.whatsapp.net';
                 const { API_TOKEN } = require('../server/http');
-                await sock.sendMessage(self, { text: `🔑 *API / MCP token*\n${API_TOKEN}\n\nMCP URL: https://<your-domain>/mcp\nHeader: Authorization: Bearer <token>` });
+                const base = runtime.publicUrl() || 'https://<your-domain>';
+                await sock.sendMessage(self, { text: `🔑 *API / MCP token*\n${API_TOKEN}\n\nMCP URL: ${base}/mcp\nHeader: Authorization: Bearer <token>` });
                 if (chatId !== self) await reply('🔑 Sent the token to your own chat (Message yourself).');
                 break;
             }
@@ -316,8 +318,18 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
             }
 
             case 'dashboard':
-                await reply(`🖥️ Dashboard: https://<your-domain>/dashboard\n🔗 Link page: https://<your-domain>/pair\nLog in with your API token (${p}apitoken).`);
+            case 'app': {
+                // one-tap login link: sent only to the owner's own chat because it carries the API token
+                const self = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+                const { API_TOKEN } = require('../server/http');
+                const base = runtime.publicUrl();
+                const q = new URLSearchParams({ url: base, token: API_TOKEN, name: botConfig.get().botName }).toString();
+                await sock.sendMessage(self, { text: `📱 *Vin Bot app*\n\nOpen to manage this bot (tap, then "Add to Home Screen"):\n${runtime.MANAGER_URL}/?${q}#/home` +
+                    (base ? `\n\nOr on the bot itself: ${base}/?token=${API_TOKEN}#/home` : `\n\n⚠️ Public URL unknown: set the PUBLIC_URL env var (your https address).`) +
+                    `\n\n⚠️ These links contain your API token. Don't share them.` });
+                if (chatId !== self) await reply('📱 Sent the app link to your own chat (Message yourself).');
                 break;
+            }
         }
     } catch (e) {
         await reply(`❌ ${e.message}`);

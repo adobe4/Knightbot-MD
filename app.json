@@ -1,6 +1,6 @@
 {
-  "name": "WhatsApp Business Bot",
-  "description": "WhatsApp business bot with AI auto-replies, MCP control for AI agents, auto status view/like, anti-delete and anti-view-once.",
+  "name": "Vin Bot",
+  "description": "Vin Bot: WhatsApp business bot with AI auto-replies, MCP control for AI agents, auto status view/like, anti-delete and anti-view-once.",
   "keywords": [
     "whatsapp",
     "bot",
@@ -39,6 +39,10 @@
     "API_TOKEN": {
       "description": "Secret for the MCP / REST API",
       "generator": "secret"
+    },
+    "BOT_NAME": {
+      "description": "Bot name",
+      "value": "Vin Bot"
     },
     "PREFIX": {
       "description": "Command prefix",
@@ -88,6 +92,12 @@
     "GROQ_API_KEY": {
       "description": "Optional: Groq key for voice-note transcription (needed if the AI provider is Anthropic)",
       "required": false
+    },
+    "PUBLIC_URL": {
+      "description": "Optional: this app's https address (e.g. https://my-app.herokuapp.com), used in the .app link",
+      "required": false
     }
-  }
+  },
+  "repository": "https://github.com/adobe4/Knightbot-MD",
+  "logo": "https://raw.githubusercontent.com/adobe4/Knightbot-MD/main/web/icons/icon-192.png"
 }

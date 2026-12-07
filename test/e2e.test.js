@@ -209,7 +209,15 @@ const CUST = '254700000001@s.whatsapp.net';
         assert.equal(rr.status, 200, pg); assert.match(rr.headers.get('content-type'), /text\/html/);
     }
     assert.match(await (await fetch(base + '/dashboard')).text(), /API token/);
-    console.log('✔ /pair, /dashboard pages served');
+    assert.match(await (await fetch(base + '/')).text(), /<title>Vin Bot<\/title>/);
+    for (const [f, type] of [['/app.js', /javascript/], ['/style.css', /css/], ['/manifest.webmanifest', /manifest/], ['/sw.js', /javascript/], ['/icons/icon-192.png', /png/]]) {
+        const rr = await fetch(base + f);
+        assert.equal(rr.status, 200, f); assert.match(rr.headers.get('content-type'), type);
+    }
+    assert.equal((await fetch(base + '/%2e%2e/package.json')).status, 401, 'no path traversal');
+    assert.equal((await fetch(base + '/vercel.json')).status, 401, 'only web assets are public');
+    assert.equal((await (await fetch(base + '/api/status', { headers: H })).json()).botName, 'Vin Bot');
+    console.log('✔ /pair and the Vin Bot web app served');
 
     // --- exports ---
     const cfgExp = await (await fetch(base + '/api/export/config', { headers: H })).json();

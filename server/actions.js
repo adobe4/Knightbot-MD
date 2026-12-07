@@ -64,6 +64,7 @@ const actions = {
         const st = runtime.state;
         const cfg = botConfig.get();
         return {
+            botName: cfg.botName,
             connection: st.connection,
             user: st.user ? { id: st.user.id, name: st.user.name } : null,
             pairingCodeAvailable: !!st.pairingCode,

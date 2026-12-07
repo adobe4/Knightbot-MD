@@ -1,5 +1,5 @@
 /**
- * Knight Bot - Business Edition
+ * Vin Bot - WhatsApp business bot (built on Knight Bot)
  * WhatsApp bot with AI auto-replies, MCP / REST control and per-business instructions.
  *
  * Credits:

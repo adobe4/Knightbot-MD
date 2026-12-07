@@ -1,9 +1,9 @@
 require('dotenv').config();
 
 const settings = {
-  packname: process.env.PACKNAME || 'Knight Bot',
+  packname: process.env.PACKNAME || 'Vin Bot',
   author: process.env.AUTHOR || '‎',
-  botName: process.env.BOT_NAME || 'Knight Bot',
+  botName: process.env.BOT_NAME || 'Vin Bot',
   botOwner: process.env.OWNER_NAME || 'Owner', // Your name
   ownerNumber: (process.env.OWNER_NUMBER || '919876543210').replace(/[^0-9]/g, ''), // country code + number, no + or spaces
   giphyApiKey: process.env.GIPHY_API_KEY || 'qnl7ssQChTdPjsKta2Ax2LMaGXz303tq',

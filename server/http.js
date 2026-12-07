@@ -1,7 +1,7 @@
 /**
  * HTTP server (binds $PORT so it works on Heroku / Railway / VPS):
  *   GET  /health              public health check
- *   GET  /                    public landing page (no secrets)
+ *   GET  /, /dashboard        Vin Bot web app (static; data comes from the token-protected API)
  *   GET  /pair?token=...      pairing code / QR to link WhatsApp
  *   POST /mcp                 MCP Streamable HTTP endpoint  (Authorization: Bearer <API_TOKEN>)
  *   /api/...                  REST API                       (Authorization: Bearer <API_TOKEN>)
@@ -54,13 +54,6 @@ function send(res, status, data, type = 'application/json') {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function page(title, body, refresh) {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}<title>${esc(title)}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;color:#1f2937;line-height:1.5}
-code,.code{background:#f3f4f6;padding:2px 6px;border-radius:4px}.code{font-size:2rem;letter-spacing:.2em;display:inline-block;padding:12px 20px;margin:12px 0}
-.ok{color:#047857}.warn{color:#b45309}</style></head><body>${body}</body></html>`;
-}
 
 // ---- REST routes ------------------------------------------------------------------------------
 const routes = [
@@ -107,7 +100,7 @@ async function handleMcp(req, res) {
 }
 
 const PAIR_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Link WhatsApp</title>
+<title>Link WhatsApp · Vin Bot</title>
 <style>body{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1f2937;line-height:1.5}
 h1{font-size:1.5rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .card{border:1px solid #e5e7eb;border-radius:12px;padding:20px}.card h2{margin-top:0;font-size:1.15rem}
@@ -115,7 +108,7 @@ h1{font-size:1.5rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,min
 input{font-size:1rem;padding:10px;border:1px solid #d1d5db;border-radius:8px;width:100%;box-sizing:border-box}
 button{font-size:1rem;padding:10px 16px;border:0;border-radius:8px;background:#047857;color:#fff;margin-top:10px;cursor:pointer}
 button:disabled{opacity:.6}.ok{color:#047857}.warn{color:#b45309}.err{color:#b91c1c}img{max-width:100%}small{color:#6b7280}</style></head><body>
-<h1>🔗 Link WhatsApp</h1><p id="status" class="warn">Loading…</p>
+<h1>🔗 Link WhatsApp · Vin Bot</h1><p id="status" class="warn">Loading…</p>
 <div class="grid" id="options">
  <div class="card"><h2>Option 1: Scan QR code</h2>
   <p>On the bot's phone: <b>WhatsApp → Settings → Linked devices → Link a device</b>, then scan:</p>
@@ -158,10 +151,28 @@ $('go').onclick = async () => {
 poll();
 </script></body></html>`;
 
+// ---- Vin Bot web app (web/), the same PWA that is deployed on Vercel ----------------------------
+const WEB_DIR = path.join(__dirname, '..', 'web');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+function serveWeb(pathname, res) {
+    if (pathname === '/' || pathname === '/dashboard' || pathname === '/app') pathname = '/index.html';
+    if (!/^\/[\w./-]+$/.test(pathname) || pathname.includes('..')) return false;
+    const file = path.join(WEB_DIR, pathname);
+    const type = MIME[path.extname(file)];
+    if (!type || !file.startsWith(WEB_DIR + path.sep)) return false;
+    let data;
+    try { data = fs.readFileSync(file); } catch { return false; }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': pathname === '/sw.js' || type.startsWith('text/html') ? 'no-cache' : 'public, max-age=3600' });
+    res.end(data);
+    return true;
+}
+
 function start() {
     const port = Number(process.env.PORT) || 3000;
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
+        const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+        if (req.headers['x-forwarded-proto'] === 'https' && host && !/^(localhost|127\.|\[::1\])/.test(host)) runtime.state.seenUrl = 'https://' + host.split(',')[0].trim();
         res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*');
         res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Api-Key, Mcp-Session-Id, Mcp-Protocol-Version');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
@@ -169,15 +180,9 @@ function start() {
         if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
         try {
             if (url.pathname === '/health') return send(res, 200, { ok: true, connection: runtime.state.connection });
-            if (url.pathname === '/') {
-                const st = runtime.state;
-                return send(res, 200, page(botConfig.get().botName, `<h2>${esc(botConfig.get().botName)}</h2>
-<p>WhatsApp: <b class="${st.connection === 'open' ? 'ok' : 'warn'}">${esc(st.connection)}</b></p>
-<p>Link WhatsApp (QR or pairing code): <a href="/pair">/pair</a><br>Dashboard: <a href="/dashboard">/dashboard</a><br>MCP endpoint: <code>/mcp</code><br>REST API: <code>/api/status</code></p>`), 'text/html');
-            }
             // public page shells; all data comes from the token-protected /api
             if (url.pathname === '/pair') return send(res, 200, PAIR_PAGE, 'text/html');
-            if (url.pathname === '/dashboard') return send(res, 200, fs.readFileSync(path.join(__dirname, 'dashboard.html'), 'utf8'), 'text/html');
+            if (req.method === 'GET' && serveWeb(url.pathname, res)) return;
             if (!authorized(req, url)) return send(res, 401, { error: 'Unauthorized: send Authorization: Bearer <API_TOKEN>' });
 
             if (url.pathname === '/mcp') return await handleMcp(req, res);
