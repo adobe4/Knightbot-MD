@@ -66,6 +66,41 @@ Every bot also serves the same app itself, at `https://<your-bot>/` (and `/dashb
 
 The Vercel app talks to your bot straight from your browser, so the bot needs an **`https://`** address (every host above gives you one; on a VPS use the Cloudflare Tunnel or Caddy line below). To host the app yourself, deploy the `web/` folder to any static host (on Vercel: *Root Directory* = `web`).
 
+## Your own phone or PC (free)
+
+The bot can run on any device that stays on and online. You don't need a host. Run it in only **one** place at a time: two copies with the same session kick each other off WhatsApp.
+
+**Android phone (Termux)**
+
+1. Install **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/). The Play Store version is outdated.
+2. Open Termux and run:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/adobe4/Knightbot-MD/main/scripts/termux.sh | bash
+   ```
+3. Enter your number, then paste your `SESSION_ID` from [the pair page](https://vin-bot.vercel.app/#/pair).
+4. Open the dashboard link it prints in the phone's browser. The bot also sends it to your WhatsApp chat with yourself.
+
+To keep it running: in Android settings, turn off battery optimization for Termux and keep it charging. To update later, run the same command again.
+
+**Windows, Mac or Linux PC**
+
+1. Install [Node.js LTS](https://nodejs.org) and [Git](https://git-scm.com).
+2. In a terminal (PowerShell on Windows):
+   ```
+   git clone https://github.com/adobe4/Knightbot-MD vin-bot
+   cd vin-bot
+   npm install --omit=dev --legacy-peer-deps
+   ```
+3. Create a file named `.env` in that folder:
+   ```
+   SESSION_ID=VINBOT~...your session...
+   OWNER_NUMBER=255712345678
+   API_TOKEN=any-long-password
+   ```
+4. Run `npm start` and open http://localhost:3000. From a phone on the same Wi-Fi, open `http://<your-PC-IP>:3000`.
+
+Turn off sleep in the PC's power settings, otherwise the bot stops when the screen locks.
+
 ## VPS or your PC (Docker)
 
 ```bash

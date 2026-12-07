@@ -1,4 +1,5 @@
-const sharp = require('sharp');
+// loaded on first use: sharp does not install everywhere (Android/Termux), and the bot must still start
+const sharp = (...a) => require('sharp')(...a);
 const fs = require('fs');
 const fsPromises = require('fs/promises');
 const fse = require('fs-extra');

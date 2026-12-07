@@ -78,7 +78,10 @@ function restoreSessionFromEnv() {
 /** One-tap link to the Vin Bot app, already logged in to this bot. Sent only to the owner's own chat. */
 function appLinkText(c) {
     const base = runtime.publicUrl()
-    if (!base) return ''
+    if (!base) { // running on a PC or phone with no public address: the bot serves the app itself
+        const local = `http://localhost:${Number(process.env.PORT) || 3000}/?token=${httpServer.API_TOKEN}#/home`
+        return `\n\n*Manage your bot* (open on the device running the bot):\n${local}\n\nThis link logs you in. Don't share it.`
+    }
     const q = new URLSearchParams({ url: base, token: httpServer.API_TOKEN, name: c.botName }).toString()
     return `\n\n*Manage your bot:*\n${runtime.MANAGER_URL}/?${q}#/home\n\nThis link logs you in. Don't share it.`
 }

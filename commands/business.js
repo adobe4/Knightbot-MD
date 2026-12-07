@@ -324,8 +324,14 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
                 const { API_TOKEN } = require('../server/http');
                 const base = runtime.publicUrl();
                 const q = new URLSearchParams({ url: base, token: API_TOKEN, name: botConfig.get().botName }).toString();
+                const local = `http://localhost:${Number(process.env.PORT) || 3000}/?token=${API_TOKEN}#/home`;
+                if (!base) {
+                    await sock.sendMessage(self, { text: `📱 *Vin Bot app*\n\nOpen this on the PC or phone that runs the bot:\n${local}\n\n⚠️ This link contains your API token. Don't share it.` });
+                    if (chatId !== self) await reply('📱 Sent the app link to your own chat (Message yourself).');
+                    break;
+                }
                 await sock.sendMessage(self, { text: `📱 *Vin Bot app*\n\nOpen to manage this bot (tap, then "Add to Home Screen"):\n${runtime.MANAGER_URL}/?${q}#/home` +
-                    (base ? `\n\nOr on the bot itself: ${base}/?token=${API_TOKEN}#/home` : `\n\n⚠️ Public URL unknown: set the PUBLIC_URL env var (your https address).`) +
+                    (base ? `\n\nOr on the bot itself: ${base}/?token=${API_TOKEN}#/home` : `\n\nOn the device running the bot: http://localhost:${Number(process.env.PORT) || 3000}/?token=${API_TOKEN}#/home`) +
                     `\n\n⚠️ These links contain your API token. Don't share them.` });
                 if (chatId !== self) await reply('📱 Sent the app link to your own chat (Message yourself).');
                 break;

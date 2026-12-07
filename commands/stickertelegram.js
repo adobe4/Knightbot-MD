@@ -3,7 +3,8 @@ const { writeExifImg } = require('../lib/exif');
 const delay = time => new Promise(res => setTimeout(res, time));
 const fs = require('fs');
 const path = require('path');
-const sharp = require('sharp');
+// loaded on first use: sharp does not install everywhere (Android/Termux), and the bot must still start
+const sharp = (...a) => require('sharp')(...a);
 const webp = require('node-webpmux');
 const crypto = require('crypto');
 const { exec } = require('child_process');

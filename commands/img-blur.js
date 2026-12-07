@@ -1,6 +1,7 @@
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const axios = require('axios');
-const sharp = require('sharp');
+// loaded on first use: sharp does not install everywhere (Android/Termux), and the bot must still start
+const sharp = (...a) => require('sharp')(...a);
 
 async function blurCommand(sock, chatId, message, quotedMessage) {
     try {
