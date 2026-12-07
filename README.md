@@ -1,24 +1,100 @@
-# 🤖 Knight Bot — Business Edition
+<p align="center"><img src="web/icons/icon-192.png" width="96" alt="Vin Bot"></p>
 
-A WhatsApp bot for businesses, built on [Baileys](https://github.com/WhiskeySockets/Baileys) and [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD):
+<h1 align="center">Vin Bot</h1>
 
-- 🔗 **Link with a QR code or a pairing code**, from the web page, the logs, the dashboard or an AI agent
-- 🖥️ **Web dashboard** for chats, settings, AI, businesses and backups
+<p align="center"><b>WhatsApp business bot</b> with AI auto-replies, AI-agent control (MCP), auto status view &amp; like, anti-delete, anti-view-once, and a mobile app to run it all.</p>
+
+<p align="center">
+  <a href="https://vin-bot.vercel.app"><img src="https://img.shields.io/badge/📱_Open_the_Vin_Bot_app-6d28d9?style=for-the-badge" alt="Open the Vin Bot app"></a>
+  <a href="https://vin-bot.vercel.app/#/link"><img src="https://img.shields.io/badge/🔗_Link_WhatsApp_(QR_%2F_pairing_code)-16a34a?style=for-the-badge" alt="Link WhatsApp"></a>
+  <a href="https://vin-bot.vercel.app/#/deploy"><img src="https://img.shields.io/badge/🚀_Deploy_builder-4f46e5?style=for-the-badge" alt="Deploy builder"></a>
+</p>
+
+---
+
+## 🚀 One-click deploy
+
+Each button opens the host with the repo selected and a form for the environment variables, so you can edit every value before deploying. The only required ones are **`OWNER_NUMBER`** (your WhatsApp number) and **`API_TOKEN`** (generated for you on Heroku and Render).
+
+> 💡 Prefer filling the form once? The **[Deploy builder](https://vin-bot.vercel.app/#/deploy)** in the app takes your settings and opens Heroku or Koyeb with every value already filled in. It also gives you ready-made variables for Railway, Render and Hugging Face, and commands for a VPS or Docker.
+
+| Host | Button | Cost | Notes |
+|---|---|---|---|
+| **Heroku** | [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy?template=https://github.com/adobe4/Knightbot-MD) | from $5/mo | Most reliable one-click. Uses `app.json`, so every variable is listed with a description. |
+| **Render** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD) | **free** | Uses `render.yaml` and asks for each value. Free services sleep after 15 min with no traffic (see *Keep it awake*). |
+| **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/Knightbot-MD&branch=main&name=vin-bot&ports=3000;http;/&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
+| **Railway** | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) | trial credit, then ~$5/mo | Always on. *Deploy from GitHub repo* → pick this repo → *Variables → Raw Editor* and paste the variables from the Deploy builder. |
+| **Hugging Face Spaces** | [![Open in Spaces](https://img.shields.io/badge/🤗_Deploy_to_Spaces-ff9d00?style=flat-square)](https://huggingface.co/new-space?sdk=docker) | **free** | Docker Space. Import this repo, add the variables as *Secrets*, plus `PORT=7860`. |
+| **Oracle Cloud** | [Always Free VM](https://www.oracle.com/cloud/free/) | **free forever** | ARM VM that never sleeps: the best free option. Use the VPS commands below. |
+| **Google Cloud** | [e2-micro free tier](https://cloud.google.com/free) | **free forever** | Small VM that never sleeps. Use the VPS commands below. |
+| **Any VPS / PC** | [VPS commands](#-vps-or-your-pc-docker) | from ~$4/mo | DigitalOcean, Hetzner, Contabo, a Raspberry Pi, your laptop… |
+
+> The buttons deploy the **`main`** branch. If you are reading this on another branch, merge it into `main` first (or set the branch in the Deploy builder).
+
+**After it's running**
+
+1. Copy your app's `https://` address from the host.
+2. Open the **[Vin Bot app](https://vin-bot.vercel.app)** → *I already have a bot* → paste the address and your `API_TOKEN`.
+3. *More → Link WhatsApp*: scan the QR code, or get a pairing code.
+4. On hosts that wipe the disk (Heroku, Render, Koyeb, Hugging Face): open *More → Backup* and save **`SESSION_ID`** and **`BOT_CONFIG`** as variables, so the bot stays linked and keeps its settings after a restart.
+
+**Keep it awake (free hosts):** a bot only answers while it runs. On Render, Koyeb and Hugging Face, add a free uptime monitor (for example UptimeRobot or cron-job.org) that opens `https://<your-app>/health` every 5 minutes. Oracle Cloud, Google Cloud, Railway and paid Heroku dynos don't sleep.
+
+## 📱 The Vin Bot app
+
+**[vin-bot.vercel.app](https://vin-bot.vercel.app)** is an installable mobile app (PWA). Open it on your phone and choose *Add to Home Screen*: it opens full screen like a normal app.
+
+- **Several bots:** save as many as you like (URL + API token, stored only on your device) and switch from the top bar
+- **Home:** connection, counters and quick switches (auto-reply, status view/like, anti-delete, anti-view-once, always online)
+- **Chats:** read and reply, get an AI draft, pause the bot in a chat, choose a business per chat
+- **Inbox:** the agent-mode queue
+- **Settings, AI, Businesses:** every option, the AI key and model, voice notes, instructions, FAQs, opening hours
+- **Link WhatsApp:** QR code or pairing code
+- **Connect an AI agent:** MCP address and ready-to-copy setup for Claude Code, Claude Desktop, Cursor
+- **Backup:** `SESSION_ID` and `BOT_CONFIG`
+- **Deploy:** the deploy builder
+
+Every bot also serves the same app itself, at `https://<your-bot>/` (and `/dashboard`). Send **`.app`** to the bot and it sends you a one-tap login link in your own chat.
+
+The Vercel app talks to your bot straight from your browser, so the bot needs an **`https://`** address (every host above gives you one; on a VPS use the Cloudflare Tunnel or Caddy line below). To host the app yourself, deploy the `web/` folder to any static host (on Vercel: *Root Directory* = `web`).
+
+## 🖥️ VPS or your PC (Docker)
+
+```bash
+curl -fsSL https://get.docker.com | sh          # install Docker (skip if you have it)
+git clone https://github.com/adobe4/Knightbot-MD vin-bot && cd vin-bot
+cp .env.example .env && nano .env                # OWNER_NUMBER, API_TOKEN, AI_API_KEY…
+docker build -t vin-bot .
+docker run -d --name vin-bot --restart unless-stopped --env-file .env -p 3000:3000 \
+  -v vin-bot-data:/app/data -v vin-bot-session:/app/session vin-bot
+
+# free https address for the app (prints https://…trycloudflare.com)
+docker run -d --name vin-bot-tunnel --restart unless-stopped --network host cloudflare/cloudflared tunnel --url http://localhost:3000
+docker logs vin-bot-tunnel 2>&1 | grep -o 'https://[^ ]*trycloudflare.com'
+```
+
+The quick tunnel address changes when the tunnel restarts. For a fixed one, use a named Cloudflare Tunnel or put Caddy in front with your own domain: `caddy reverse-proxy --from bot.example.com --to :3000`.
+
+## ✨ Features
+
+- 🔗 **Link with a QR code or a pairing code**, from the app, the bot's `/pair` page, the logs or an AI agent
+- 📱 **Mobile app** to manage and deploy your bots
 - 🎤 **Understands voice notes** (transcription) and 📷 **images** sent by customers
 - 💬 **Automatic customer replies** by the built-in AI (your API key), by **any external AI agent** over **MCP** / REST / webhook, or by keyword rules
 - 🏢 **Several businesses**, each with its own AI instructions, FAQs and opening hours; a chat can use a specific business
 - 🧩 **MCP server** built in: Claude, ChatGPT, Cursor, n8n or your own agent can manage the bot and answer customers
 - 👀 **Auto status view** and **auto status like**, with a configurable or random emoji
 - 🗑️ **Anti-delete** and 👁️ **anti-view-once**, sent to you or back into the chat
-- 🔣 **Change the prefix**, ⏸️ **human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from Knightbot
-- ☁️ Runs on a **VPS, Heroku, Railway or Docker**
+- 🔣 **Change the prefix**, ⏸️ **human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD)
+
+Built on [Baileys](https://github.com/WhiskeySockets/Baileys) and Knightbot-MD.
 
 ---
 
-## 1. Quick start (VPS / your PC)
+## 1. Quick start without Docker
 
 ```bash
-git clone <your-repo-url> bot && cd bot
+git clone https://github.com/adobe4/Knightbot-MD vin-bot && cd vin-bot
 cp .env.example .env        # edit OWNER_NUMBER, API_TOKEN, AI_API_KEY, BUSINESS_INSTRUCTIONS...
 npm install --legacy-peer-deps
 npm start
@@ -29,7 +105,7 @@ Linking WhatsApp (first start only): open **`http://<server>:3000/pair?token=<AP
 - **Option 1, QR code:** *WhatsApp → Settings → Linked devices → Link a device*, then scan. The QR is also printed in the logs.
 - **Option 2, pairing code:** type the bot's number on the page and press *Get pairing code*. Then on the phone: *Linked devices → Link a device → Link with phone number instead*, and enter the code. You can also set `PAIRING_NUMBER=2547XXXXXXXX` to get a code in the logs at start, type the number at the terminal prompt, or have an AI agent call the MCP tool `request_pairing_code`.
 
-Then open **`http://<server>:3000/dashboard`** and log in with your API token.
+Then open **`http://<server>:3000/`** (the Vin Bot app) and log in with your API token.
 
 Keep it running with pm2:
 
@@ -39,7 +115,7 @@ npm i -g pm2 && pm2 start ecosystem.config.js && pm2 save && pm2 startup
 
 Requires Node.js 20+ and `ffmpeg` (used by sticker and media commands).
 
-## 2. Deploy
+## 2. Deploy (details)
 
 ### Railway
 1. New project → *Deploy from GitHub repo* (uses the included `Dockerfile` and `railway.json`).
@@ -48,15 +124,15 @@ Requires Node.js 20+ and `ffmpeg` (used by sticker and media commands).
 4. *Settings → Networking → Generate domain*, then open `https://<domain>/pair?token=<API_TOKEN>` to link.
 
 ### Heroku
-1. Create the app from this repo (`app.json` adds the Node.js and ffmpeg buildpacks), or push with git.
+1. Use the **Deploy to Heroku** button above (`app.json` adds the Node.js and ffmpeg buildpacks), or push with git.
 2. Use a **Basic** (or higher) dyno: eco dynos sleep, and a sleeping bot can't reply.
-3. Heroku wipes the disk on every restart. After linking and setting things up, send **`.getsession`** and **`.exportconfig`** to the bot (or use the dashboard's *Backup* tab), and paste the results as the `SESSION_ID` and `BOT_CONFIG` config vars. The bot then stays linked and keeps its settings. Export again after you change settings.
+3. Heroku wipes the disk on every restart. After linking and setting things up, send **`.getsession`** and **`.exportconfig`** to the bot (or use the app's *Backup* screen), and paste the results as the `SESSION_ID` and `BOT_CONFIG` config vars. The bot then stays linked and keeps its settings. Export again after you change settings.
 
 ### Docker
 ```bash
-docker build -t whatsapp-business-bot .
+docker build -t vin-bot .
 docker run -d --name bot -p 3000:3000 --env-file .env \
-  -e DATA_DIR=/data -e SESSION_DIR=/data/session -v bot-data:/data whatsapp-business-bot
+  -e DATA_DIR=/data -e SESSION_DIR=/data/session -v bot-data:/data vin-bot
 ```
 
 ## 3. Set up the AI and your business
@@ -105,18 +181,9 @@ With `.autoreply media on` (the default), voice notes are transcribed and images
 - **Voice notes** need a transcription provider. OpenAI, Groq and Gemini can do it with your main key. **Anthropic can't transcribe audio**, so if you use Claude, add a Groq key (free tier): `.setai voice groq gsk_...`, or set `GROQ_API_KEY`.
 - In agent mode, `get_pending_messages` lists `mediaMessageIds`, and agents can look at them with the MCP tool `get_message_media`.
 
-## 4. Web dashboard
+## 4. App and web dashboard
 
-`https://<your-domain>/dashboard`, log in with your API token. Tabs:
-
-- **Overview:** counters and status, auto-reply on/off
-- **Link WhatsApp:** QR code and pairing code
-- **Chats:** read conversations, reply, get an AI draft, pause the bot per chat, choose the business per chat
-- **Pending:** agent-mode queue
-- **Settings:** every option (prefix, status emoji, anti-delete, auto-reply, webhook…)
-- **AI:** provider, key, model, vision, voice transcription, and a test box
-- **Businesses:** instructions, FAQs and opening hours
-- **Backup:** SESSION_ID / BOT_CONFIG for Heroku, clear AI memory
+See **[The Vin Bot app](#-the-vin-bot-app)** above: use [vin-bot.vercel.app](https://vin-bot.vercel.app), or `https://<your-bot>/` on the bot itself, and log in with your API token. Send `.app` to the bot for a one-tap login link.
 
 Chat history and AI memory are saved in `data/` and survive restarts.
 
@@ -194,7 +261,7 @@ Type `.menu` for everything, or `.bizmenu` for the business commands. With a cus
 | `.setai provider/key/model/baseurl/test` | AI settings |
 | `.setai voice groq <key>` / `.setai vision on/off` / `.autoreply media on/off` | Voice notes and images |
 | `.getsession`, `.exportconfig` | Backups for Heroku (sent to your own chat) |
-| `.dashboard` | Dashboard and link page addresses |
+| `.app` (or `.dashboard`) | Sends you a one-tap login link to the Vin Bot app |
 | `.biz list/show/add/use/set/faq/hours/timezone/assign/delete` | Businesses and instructions |
 | `.pausebot [min]` / `.resumebot` | Stop or resume the bot in the current chat |
 | `.alwaysonline on/off`, `.anticall`, `.pmblocker`, `.mode public/private` | Other owner settings |
