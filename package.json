@@ -1,7 +1,7 @@
 {
-  "name": "knightbot",
-  "version": "1.0.0",
-  "description": "WhatsApp Bot",
+  "name": "knightbot-business",
+  "version": "3.0.0",
+  "description": "WhatsApp business bot with AI auto-replies and MCP control",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -12,8 +12,8 @@
     "start:fresh": "npm run reset-session && npm start",
     "install:panel": "npm install --legacy-peer-deps",
     "install:force": "npm install --force",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "docker:build": "docker build -t docker run -e SESSION_ID=$SESSION_ID knightbot"
+    "test": "node test/e2e.test.js",
+    "docker:build": "docker build -t whatsapp-business-bot ."
   },
   "keywords": [
     "whatsapp-bot"
@@ -22,8 +22,10 @@
   "license": "ISC",
   "dependencies": {
     "@adiwajshing/keyed-db": "^0.2.4",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@hapi/boom": "^10.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^18.0.6",
     "@whiskeysockets/baileys": "^v7.0.0-rc.3",
     "awesome-phonenumber": "^5.9.0",
@@ -70,12 +72,13 @@
     "youtube-yts": "^2.0.0",
     "youtubedl-core": "^4.11.7",
     "yt-search": "^2.12.1",
-    "ytdl-core": "^4.11.5"
+    "ytdl-core": "^4.11.5",
+    "zod": "^3.25.76"
   },
   "overrides": {
     "jimp": "^1.6.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

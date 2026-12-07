@@ -116,6 +116,43 @@ const { anticallCommand, readState: readAnticallState } = require('./commands/an
 const { pmblockerCommand, readState: readPmBlockerState } = require('./commands/pmblocker');
 const settingsCommand = require('./commands/settings');
 const soraCommand = require('./commands/sora');
+const botConfig = require('./lib/botConfig');
+const { handleBusinessCommand } = require('./commands/business');
+
+/**
+ * Rewrite the configured prefix to "." so every command handler keeps working unchanged.
+ * Messages that start with "." while a different prefix is set are made non-commands.
+ * Returns a shallow copy; media keys etc. stay shared with the original message.
+ */
+function normalizePrefix(message) {
+    const prefix = botConfig.getPrefix();
+    if (prefix === '.' || !message?.message) return message;
+    const m = { ...message.message };
+    const fix = (t) => {
+        if (typeof t !== 'string') return t;
+        const s = t.trimStart();
+        if (s.startsWith(prefix)) return '.' + s.slice(prefix.length).trimStart();
+        if (s.startsWith('.')) return '\u200B' + s; // not a command under the custom prefix
+        return t;
+    };
+    if (m.conversation) m.conversation = fix(m.conversation);
+    for (const k of ['extendedTextMessage', 'imageMessage', 'videoMessage']) {
+        if (!m[k]) continue;
+        const field = k === 'extendedTextMessage' ? 'text' : 'caption';
+        if (m[k][field]) m[k] = { ...m[k], [field]: fix(m[k][field]) };
+    }
+    return { ...message, message: m };
+}
+
+/** Owner = the configured OWNER_NUMBER (checks phone-number JIDs and LID alt fields). */
+function isConfiguredOwner(message, senderId) {
+    const owner = botConfig.get().ownerNumber;
+    if (!owner) return false;
+    const k = message.key || {};
+    return [senderId, k.participantAlt, k.remoteJidAlt, k.participantPn, k.senderPn]
+        .filter(Boolean)
+        .some(j => String(j).split('@')[0].split(':')[0] === owner);
+}
 
 // Global settings
 global.packname = settings.packname;
@@ -141,7 +178,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
         const { messages, type } = messageUpdate;
         if (type !== 'notify') return;
 
-        const message = messages[0];
+        let message = messages[0];
         if (!message?.message) return;
 
         // Handle autoread functionality
@@ -158,10 +195,12 @@ async function handleMessages(sock, messageUpdate, printLog) {
             return;
         }
 
+        message = normalizePrefix(message);
+
         const chatId = message.key.remoteJid;
         const senderId = message.key.participant || message.key.remoteJid;
         const isGroup = chatId.endsWith('@g.us');
-        const senderIsSudo = await isSudo(senderId);
+        const senderIsSudo = (await isSudo(senderId)) || isConfiguredOwner(message, senderId);
 
         const userMessage = (
             message.message?.conversation?.trim() ||
@@ -303,6 +342,12 @@ async function handleMessages(sock, messageUpdate, printLog) {
                 await sock.sendMessage(chatId, { text: '❌ This command is only available for the owner or sudo!' }, { quoted: message });
                 return;
             }
+        }
+
+        // Business / AI commands (each one checks owner permission itself)
+        if (await handleBusinessCommand(sock, chatId, message, rawText, { isOwner: message.key.fromMe || senderIsSudo })) {
+            await addCommandReaction(sock, message);
+            return;
         }
 
         // Command handlers - Execute commands immediately without waiting for typing indicator

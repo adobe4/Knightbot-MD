@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.env
+.git
+session/*
+!session/upload creds file here
+tmp
+temp
+baileys_store.json
+data/botconfig.json
+data/api_token.txt
+data/pending.json

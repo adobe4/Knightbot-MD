@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 
 async function helpCommand(sock, chatId, message) {
-    const helpMessage = `
+    const prefix = require('../lib/botConfig').getPrefix();
+    let helpMessage = `
 ╔═══════════════════╗
    *🤖 ${settings.botName || 'KnightBot-MD'}*  
    Version: *${settings.version || '3.0.0'}*
@@ -12,6 +13,19 @@ async function helpCommand(sock, chatId, message) {
 ╚═══════════════════╝
 
 *Available Commands:*
+
+╔═══════════════════╗
+💼 *Business / AI*:
+║ ➤ .bizmenu  (all business commands)
+║ ➤ .autoreply on/off/mode
+║ ➤ .setai provider/key/model
+║ ➤ .business list/use/add/set
+║ ➤ .setprefix <symbol>
+║ ➤ .setemoji <emoji>
+║ ➤ .antiviewonce on/off
+║ ➤ .pausebot / .resumebot
+║ ➤ .save (reply to a status)
+╚═══════════════════╝
 
 ╔═══════════════════╗
 🌐 *General Commands*:
@@ -226,6 +240,9 @@ async function helpCommand(sock, chatId, message) {
 ╚═══════════════════╝
 
 Join our channel for updates:`;
+
+    // show the configured prefix instead of the default "."
+    helpMessage = helpMessage.replace(/(^|[\s/(])\.(?=[a-z0-9])/gim, `$1${prefix}`);
 
     try {
         const imagePath = path.join(__dirname, '../assets/bot_image.jpg');

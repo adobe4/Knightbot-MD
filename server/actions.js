@@ -1,0 +1,212 @@
+/**
+ * Every management action, in one place. The MCP server and the REST API are thin wrappers around these.
+ */
+const botConfig = require('../lib/botConfig');
+const chatLog = require('../lib/chatLog');
+const runtime = require('../lib/runtime');
+const autoReply = require('../lib/autoReply');
+const ai = require('../lib/ai');
+
+/** Accept "254712345678", "+254 712 345 678", "254712345678@s.whatsapp.net", "1203...@g.us". */
+function toJid(to) {
+    const s = String(to || '').trim();
+    if (!s) throw new Error('Missing chat / phone number');
+    if (s.includes('@')) return s;
+    const digits = s.replace(/[^0-9]/g, '');
+    if (digits.length < 7) throw new Error(`"${to}" is not a valid phone number (use full international format, e.g. 254712345678)`);
+    return `${digits}@s.whatsapp.net`;
+}
+
+const SETTINGS_MAP = {
+    prefix: 'prefix',
+    botName: 'botName',
+    ownerNumber: 'ownerNumber',
+    mode: 'mode',
+    timezone: 'timezone',
+    statusAutoView: 'status.autoView',
+    statusAutoReact: 'status.autoReact',
+    statusEmoji: 'status.emoji',
+    statusRandomEmoji: 'status.randomEmoji',
+    statusEmojiList: 'status.emojiList',
+    statusIgnore: 'status.ignore',
+    antiDelete: 'antiDelete.enabled',
+    antiDeleteSendTo: 'antiDelete.sendTo',
+    antiViewOnce: 'antiViewOnce.enabled',
+    antiViewOnceSendTo: 'antiViewOnce.sendTo',
+    alwaysOnline: 'alwaysOnline',
+    autoReply: 'autoReply.enabled',
+    autoReplyMode: 'autoReply.mode',
+    autoReplyGroups: 'autoReply.groups',
+    autoReplyCooldownSeconds: 'autoReply.cooldownSeconds',
+    humanTakeoverMinutes: 'autoReply.humanTakeoverMinutes',
+    autoReplyTyping: 'autoReply.typing',
+    autoReplyReadMessages: 'autoReply.readMessages',
+    autoReplyIgnore: 'autoReply.ignore',
+    autoReplyOnly: 'autoReply.only',
+    agentAckMessage: 'autoReply.agentAckMessage',
+    agentFallbackSeconds: 'autoReply.agentFallbackSeconds',
+    autoReplyErrorMessage: 'autoReply.errorMessage',
+    webhookUrl: 'webhook.url',
+    webhookSecret: 'webhook.secret'
+};
+
+function validateSettings(s) {
+    if (s.prefix !== undefined && (!s.prefix || /\s/.test(s.prefix) || s.prefix.length > 3)) throw new Error('Prefix must be 1-3 characters with no spaces');
+    if (s.autoReplyMode !== undefined && !['ai', 'agent', 'keywords'].includes(s.autoReplyMode)) throw new Error('autoReplyMode must be ai, agent or keywords');
+    if (s.mode !== undefined && !['public', 'private'].includes(s.mode)) throw new Error('mode must be public or private');
+    for (const k of ['antiDeleteSendTo', 'antiViewOnceSendTo']) if (s[k] !== undefined && !['owner', 'chat'].includes(s[k])) throw new Error(`${k} must be owner or chat`);
+    if (s.ownerNumber !== undefined) s.ownerNumber = String(s.ownerNumber).replace(/[^0-9]/g, '');
+}
+
+const actions = {
+    status() {
+        const st = runtime.state;
+        const cfg = botConfig.get();
+        return {
+            connection: st.connection,
+            user: st.user ? { id: st.user.id, name: st.user.name } : null,
+            pairingCodeAvailable: !!st.pairingCode,
+            uptimeSeconds: Math.round((Date.now() - st.startedAt) / 1000),
+            connectedAt: st.connectedAt ? new Date(st.connectedAt).toISOString() : null,
+            stats: st.stats,
+            prefix: cfg.prefix,
+            autoReply: { enabled: cfg.autoReply.enabled, mode: cfg.autoReply.mode },
+            activeBusiness: cfg.activeBusiness,
+            pendingMessages: chatLog.listPending(1000).length,
+            ai: { provider: botConfig.getAiSettings().provider, model: botConfig.getAiSettings().model, hasKey: !!botConfig.getAiSettings().apiKey }
+        };
+    },
+
+    getSettings() { return botConfig.getPublic(); },
+
+    updateSettings(s) {
+        validateSettings(s);
+        const changed = [];
+        for (const [k, v] of Object.entries(s)) {
+            if (v === undefined || !SETTINGS_MAP[k]) continue;
+            botConfig.set(SETTINGS_MAP[k], v);
+            changed.push(k);
+        }
+        if (s.mode) {
+            // keep the legacy public/private flag in sync
+            try {
+                const fs = require('fs');
+                const p = require('path').join(__dirname, '../data/messageCount.json');
+                const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+                d.isPublic = s.mode === 'public';
+                fs.writeFileSync(p, JSON.stringify(d, null, 2));
+            } catch { }
+        }
+        return { changed, settings: botConfig.getPublic() };
+    },
+
+    setAi({ provider, apiKey, model, baseUrl, maxTokens, temperature, historyLength, effort }) {
+        const patch = {};
+        if (provider) patch.provider = provider.toLowerCase();
+        if (apiKey !== undefined) patch.apiKey = apiKey;
+        if (model !== undefined) patch.model = model;
+        if (baseUrl !== undefined) patch.baseUrl = baseUrl;
+        if (maxTokens !== undefined) patch.maxTokens = maxTokens;
+        if (temperature !== undefined) patch.temperature = temperature;
+        if (historyLength !== undefined) patch.historyLength = historyLength;
+        if (effort !== undefined) patch.effort = effort;
+        if (patch.provider && model === undefined && patch.provider !== botConfig.get().ai.provider) patch.model = '';
+        botConfig.update({ ai: patch });
+        return botConfig.getPublic().ai;
+    },
+
+    listBusinesses() {
+        const c = botConfig.get();
+        return {
+            activeBusiness: c.activeBusiness,
+            businesses: Object.values(c.businesses).map(b => ({ id: b.id, name: b.name, faqs: (b.faqs || []).length, hoursEnabled: !!b.hours?.enabled, instructions: (b.instructions || '').slice(0, 200) })),
+            chatAssignments: c.chatBusiness
+        };
+    },
+
+    getBusiness(id) {
+        const b = botConfig.get().businesses[id || botConfig.get().activeBusiness];
+        if (!b) throw new Error(`No business "${id}"`);
+        return b;
+    },
+
+    upsertBusiness(b) { return botConfig.upsertBusiness(b); },
+
+    deleteBusiness(id) { if (!botConfig.deleteBusiness(id)) throw new Error(`No business "${id}"`); return actions.listBusinesses(); },
+
+    setActiveBusiness(id) {
+        if (!botConfig.get().businesses[id]) throw new Error(`No business "${id}"`);
+        botConfig.set('activeBusiness', id);
+        return { activeBusiness: id };
+    },
+
+    assignBusiness(chat, businessId) {
+        const jid = toJid(chat);
+        const c = botConfig.get();
+        if (businessId) {
+            if (!c.businesses[businessId]) throw new Error(`No business "${businessId}"`);
+            c.chatBusiness[jid] = businessId;
+        } else delete c.chatBusiness[jid];
+        botConfig.save();
+        return { chat: jid, business: businessId || c.activeBusiness };
+    },
+
+    listChats(opts) { return chatLog.listChats(opts); },
+    getMessages(chat, limit) { return chatLog.getMessages(toJid(chat), limit || 20); },
+    listPending(limit) { return chatLog.listPending(limit || 50); },
+    markHandled(idOrChat) {
+        // a pending message id, otherwise a chat (all pending messages of that chat)
+        const key = chatLog.isPending(idOrChat) ? idOrChat : toJid(idOrChat);
+        return { resolved: chatLog.resolvePending(key) };
+    },
+
+    async reply(chat, text, quoteMessageId) {
+        const sock = runtime.getSock();
+        const sent = await autoReply.agentReply(sock, toJid(chat), text, { quotedId: quoteMessageId });
+        return { sent: true, messageId: sent?.key?.id, chat: toJid(chat) };
+    },
+
+    async sendMessage(to, text) {
+        const sock = runtime.getSock();
+        const jid = toJid(to);
+        const sent = await autoReply.sendText(sock, jid, text, { simulateTyping: false });
+        return { sent: true, messageId: sent?.key?.id, chat: jid };
+    },
+
+    async sendMedia(to, { url, type = 'image', caption = '', fileName, mimetype }) {
+        const sock = runtime.getSock();
+        const jid = toJid(to);
+        const content = type === 'document'
+            ? { document: { url }, fileName: fileName || 'file', mimetype: mimetype || 'application/octet-stream', caption }
+            : type === 'audio' ? { audio: { url }, mimetype: mimetype || 'audio/mpeg' }
+                : { [type]: { url }, caption };
+        const sent = await sock.sendMessage(jid, content);
+        if (sent) chatLog.record(sent);
+        return { sent: true, messageId: sent?.key?.id, chat: jid };
+    },
+
+    async react(chat, messageId, emoji) {
+        const sock = runtime.getSock();
+        const jid = toJid(chat);
+        const raw = chatLog.getRaw(messageId);
+        const key = raw?.key || { remoteJid: jid, id: messageId, fromMe: false };
+        await sock.sendMessage(jid, { react: { text: emoji, key } });
+        return { reacted: true };
+    },
+
+    pauseChat(chat, minutes) { const jid = toJid(chat); botConfig.pauseChat(jid, minutes || 0); return { chat: jid, paused: true, minutes: minutes || 'until resumed' }; },
+    resumeChat(chat) { const jid = toJid(chat); botConfig.resumeChat(jid); return { chat: jid, paused: false }; },
+
+    async draftReply(chat, text) {
+        const jid = chat ? toJid(chat) : null;
+        const business = botConfig.getBusinessForChat(jid);
+        const turns = jid ? ai.getHistory(jid) : [];
+        if (text) turns.push({ role: 'user', content: text });
+        const draft = await ai.generate({ system: autoReply.buildSystemPrompt(business, { jid, isGroup: !!jid?.endsWith('@g.us') }), turns });
+        return { business: business.id, draft };
+    },
+
+    clearMemory(chat) { ai.clearHistory(chat ? toJid(chat) : undefined); return { cleared: chat || 'all' }; }
+};
+
+module.exports = { actions, toJid, SETTINGS_MAP };

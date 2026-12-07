@@ -53,36 +53,36 @@ const cleanTempFolderIfLarge = () => {
 // Start periodic cleanup check every 1 minute
 setInterval(cleanTempFolderIfLarge, 60 * 1000);
 
-// Load config
+const botConfig = require('../lib/botConfig');
+const runtime = require('../lib/runtime');
+
+// Settings live in data/botconfig.json (antiDelete / antiViewOnce)
 function loadAntideleteConfig() {
-    try {
-        if (!fs.existsSync(CONFIG_PATH)) return { enabled: false };
-        return JSON.parse(fs.readFileSync(CONFIG_PATH));
-    } catch {
-        return { enabled: false };
-    }
+    const c = botConfig.get();
+    return { enabled: !!c.antiDelete.enabled, sendTo: c.antiDelete.sendTo, viewOnce: !!c.antiViewOnce.enabled, viewOnceSendTo: c.antiViewOnce.sendTo };
 }
 
-// Save config
 function saveAntideleteConfig(config) {
-    try {
-        fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
-    } catch (err) {
-        console.error('Config save error:', err);
-    }
+    botConfig.update({ antiDelete: { enabled: !!config.enabled, ...(config.sendTo ? { sendTo: config.sendTo } : {}) } });
+}
+
+// Where to deliver recovered content: the owner's chat, or back into the chat it came from
+function destination(sock, sendTo, originalChat) {
+    if (sendTo === 'chat' && originalChat) return originalChat;
+    return botConfig.ownerJid() || (sock.user.id.split(':')[0] + '@s.whatsapp.net');
 }
 
 // Command Handler
 async function handleAntideleteCommand(sock, chatId, message, match) {
-    if (!message.key.fromMe) {
-        return sock.sendMessage(chatId, { text: '*Only the bot owner can use this command.*' }, { quoted: message });
-    }
-
+    // Owner permission is checked in main.js (owner commands list)
     const config = loadAntideleteConfig();
+    const [action, target] = String(match || '').toLowerCase().split(/\s+/);
+    if (target === 'chat' || target === 'owner') config.sendTo = target;
+    match = action;
 
     if (!match) {
         return sock.sendMessage(chatId, {
-            text: `*ANTIDELETE SETUP*\n\nCurrent Status: ${config.enabled ? '✅ Enabled' : '❌ Disabled'}\n\n*.antidelete on* - Enable\n*.antidelete off* - Disable`
+            text: `*ANTIDELETE SETUP*\n\nCurrent Status: ${config.enabled ? '✅ Enabled' : '❌ Disabled'} (send to: ${config.sendTo})\n\n*.antidelete on* - Enable\n*.antidelete off* - Disable\n*.antidelete on chat* - Repost deleted messages in the same chat\n*.antidelete on owner* - Send them to the owner\n\nView-once saving: *.antiviewonce on/off*`
         }, {quoted: message});
     }
 
@@ -102,9 +102,8 @@ async function handleAntideleteCommand(sock, chatId, message, match) {
 async function storeMessage(sock, message) {
     try {
         const config = loadAntideleteConfig();
-        if (!config.enabled) return; // Don't store if antidelete is disabled
-
-        if (!message.key?.id) return;
+        if (!config.enabled && !config.viewOnce) return;
+        if (!message.key?.id || message.key.fromMe) return;
 
         const messageId = message.key.id;
         let content = '';
@@ -115,8 +114,18 @@ async function storeMessage(sock, message) {
         const sender = message.key.participant || message.key.remoteJid;
 
         // Detect content (including view-once wrappers)
-        const viewOnceContainer = message.message?.viewOnceMessageV2?.message || message.message?.viewOnceMessage?.message;
-        if (viewOnceContainer) {
+        const m = message.message || {};
+        let viewOnceContainer = m.viewOnceMessageV2?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2Extension?.message;
+        if (!viewOnceContainer && (m.imageMessage?.viewOnce || m.videoMessage?.viewOnce || m.audioMessage?.viewOnce)) viewOnceContainer = m;
+        if (viewOnceContainer && !config.viewOnce) viewOnceContainer = null;
+        if (!viewOnceContainer && !config.enabled) return; // only view-once capture is on
+        if (viewOnceContainer && !viewOnceContainer.imageMessage && !viewOnceContainer.videoMessage && viewOnceContainer.audioMessage) {
+            mediaType = 'audio';
+            const buffer = await downloadContentFromMessage(viewOnceContainer.audioMessage, 'audio');
+            mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.ogg`);
+            await writeFile(mediaPath, buffer);
+            isViewOnce = true;
+        } else if (viewOnceContainer) {
             // unwrap view-once content
             if (viewOnceContainer.imageMessage) {
                 mediaType = 'image';
@@ -175,7 +184,7 @@ async function storeMessage(sock, message) {
         // Anti-ViewOnce: forward immediately to owner if captured
         if (isViewOnce && mediaType && fs.existsSync(mediaPath)) {
             try {
-                const ownerNumber = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+                const ownerNumber = destination(sock, config.viewOnceSendTo, message.key.remoteJid);
                 const senderName = sender.split('@')[0];
                 const mediaOptions = {
                     caption: `*Anti-ViewOnce ${mediaType}*
@@ -186,7 +195,12 @@ From: @${senderName}`,
                     await sock.sendMessage(ownerNumber, { image: { url: mediaPath }, ...mediaOptions });
                 } else if (mediaType === 'video') {
                     await sock.sendMessage(ownerNumber, { video: { url: mediaPath }, ...mediaOptions });
+                } else if (mediaType === 'audio') {
+                    await sock.sendMessage(ownerNumber, { audio: { url: mediaPath }, mimetype: 'audio/ogg; codecs=opus', ptt: true });
+                    await sock.sendMessage(ownerNumber, mediaOptions.caption ? { text: mediaOptions.caption, mentions: mediaOptions.mentions } : { text: 'Anti-ViewOnce audio' });
                 }
+                runtime.bump('antiViewOnce');
+                if (!config.enabled) messageStore.delete(messageId);
                 // Cleanup immediately for view-once forward
                 try { fs.unlinkSync(mediaPath); } catch {}
             } catch (e) {
@@ -207,19 +221,21 @@ async function handleMessageRevocation(sock, revocationMessage) {
 
         const messageId = revocationMessage.message.protocolMessage.key.id;
         const deletedBy = revocationMessage.participant || revocationMessage.key.participant || revocationMessage.key.remoteJid;
-        const ownerNumber = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+        const selfJid = sock.user.id.split(':')[0] + '@s.whatsapp.net';
 
-        if (deletedBy.includes(sock.user.id) || deletedBy === ownerNumber) return;
+        if (revocationMessage.key.fromMe || deletedBy.includes(sock.user.id.split(':')[0]) || deletedBy === selfJid) return;
 
         const original = messageStore.get(messageId);
         if (!original) return;
+        const ownerNumber = destination(sock, config.sendTo, original.group || revocationMessage.key.remoteJid);
+        runtime.bump('antiDelete');
 
         const sender = original.sender;
         const senderName = sender.split('@')[0];
         const groupName = original.group ? (await sock.groupMetadata(original.group)).subject : '';
 
         const time = new Date().toLocaleString('en-US', {
-            timeZone: 'Asia/Kolkata',
+            timeZone: botConfig.get().timezone || 'UTC',
             hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit',
             day: '2-digit', month: '2-digit', year: 'numeric'
         });

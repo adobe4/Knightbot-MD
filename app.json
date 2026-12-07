@@ -1,0 +1,28 @@
+{
+  "name": "WhatsApp Business Bot",
+  "description": "WhatsApp business bot with AI auto-replies, MCP control for AI agents, auto status view/like, anti-delete and anti-view-once.",
+  "keywords": ["whatsapp", "bot", "ai", "mcp", "business"],
+  "stack": "heroku-24",
+  "buildpacks": [
+    { "url": "heroku/nodejs" },
+    { "url": "https://github.com/jonathanong/heroku-buildpack-ffmpeg-latest" }
+  ],
+  "formation": { "web": { "quantity": 1, "size": "basic" } },
+  "env": {
+    "PAIRING_NUMBER": { "description": "Bot WhatsApp number for a pairing code (e.g. 254712345678). Leave empty to scan a QR at /pair?token=API_TOKEN", "required": false },
+    "SESSION_ID": { "description": "Optional base64 creds.json so the bot survives dyno restarts without re-linking", "required": false },
+    "OWNER_NUMBER": { "description": "Your WhatsApp number (owner commands)", "required": true },
+    "API_TOKEN": { "description": "Secret for the MCP / REST API", "generator": "secret" },
+    "PREFIX": { "description": "Command prefix", "value": "." },
+    "TIMEZONE": { "description": "IANA timezone", "value": "UTC" },
+    "AI_PROVIDER": { "description": "anthropic | openai | gemini | groq | openrouter | deepseek | custom", "value": "anthropic" },
+    "AI_API_KEY": { "description": "API key for the AI provider", "required": false },
+    "AI_MODEL": { "description": "Model id (empty = provider default)", "required": false },
+    "BUSINESS_NAME": { "description": "Default business name", "value": "My Business" },
+    "BUSINESS_INSTRUCTIONS": { "description": "Instructions for the AI (products, prices, tone)", "required": false },
+    "AUTO_REPLY": { "description": "Start with auto-reply on", "value": "false" },
+    "AUTO_STATUS_VIEW": { "value": "true" },
+    "AUTO_STATUS_REACT": { "value": "false" },
+    "STATUS_EMOJI": { "value": "💚" }
+  }
+}
