@@ -29,7 +29,7 @@
       "required": false
     },
     "SESSION_ID": {
-      "description": "Optional: output of the .getsession command, so the bot stays linked after dyno restarts",
+      "description": "From vin-bot.vercel.app/#/pair (free). Keeps the bot paired, also after restarts. Keep it secret.",
       "required": false
     },
     "OWNER_NUMBER": {

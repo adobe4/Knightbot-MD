@@ -6,15 +6,21 @@
 
 <p align="center">
   <a href="https://vin-bot.vercel.app"><img src="https://img.shields.io/badge/Open_the_app-0a0a0a?style=for-the-badge" alt="Open the Vin Bot app"></a>
-  <a href="https://vin-bot.vercel.app/#/connect"><img src="https://img.shields.io/badge/Pair_WhatsApp-0a0a0a?style=for-the-badge" alt="Pair WhatsApp"></a>
+  <a href="https://vin-bot.vercel.app/#/pair"><img src="https://img.shields.io/badge/Pair_WhatsApp_(free)-0a0a0a?style=for-the-badge" alt="Pair WhatsApp"></a>
   <a href="https://vin-bot.vercel.app/#/deploy"><img src="https://img.shields.io/badge/Deploy_builder-0a0a0a?style=for-the-badge" alt="Deploy builder"></a>
 </p>
 
 ---
 
-## One-click deploy
+## Step 1: Pair WhatsApp (free)
 
-Each button opens the host with the repo selected and a form for the environment variables, so you can edit every value before deploying. The only required ones are **`OWNER_NUMBER`** (your WhatsApp number) and **`API_TOKEN`** (generated for you on Heroku and Render).
+Open **[vin-bot.vercel.app/#/pair](https://vin-bot.vercel.app/#/pair)**, enter your number, and type the code it shows in WhatsApp (*Settings → Linked devices → Link a device → Link with phone number instead*). You get a **`SESSION_ID`**. It is shown on the page and also sent to your own WhatsApp chat. Nothing is stored on the site.
+
+Keep the `SESSION_ID` secret: anyone who has it can use your WhatsApp. To cut it off, remove the device in *Linked devices*.
+
+## Step 2: Deploy
+
+Each button opens the host with the repo selected and a form for the environment variables, so you can edit every value before deploying. Fill in **`SESSION_ID`** (from step 1), **`OWNER_NUMBER`** (your WhatsApp number) and **`API_TOKEN`** (a password you choose; Heroku and Render generate one).
 
 > Prefer filling the form once? The **[Deploy builder](https://vin-bot.vercel.app/#/deploy)** in the app takes your settings and opens Heroku or Koyeb with every value already filled in. It also gives you ready-made variables for Railway, Render and Hugging Face, and commands for a VPS or Docker.
 
@@ -22,7 +28,7 @@ Each button opens the host with the repo selected and a form for the environment
 |---|---|---|---|
 | **Heroku** | [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy?template=https://github.com/adobe4/Knightbot-MD) | from $5/mo | Most reliable one-click. Uses `app.json`, so every variable is listed with a description. |
 | **Render** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD) | **free** | Uses `render.yaml` and asks for each value. Free services sleep after 15 min with no traffic (see *Keep it awake*). |
-| **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/Knightbot-MD&branch=main&name=vin-bot&ports=3000;http;/&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
+| **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/Knightbot-MD&branch=main&name=vin-bot&ports=3000;http;/&env[SESSION_ID]=&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
 | **Railway** | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) | trial credit, then ~$5/mo | Always on. *Deploy from GitHub repo* → pick this repo → *Variables → Raw Editor* and paste the variables from the Deploy builder. |
 | **Hugging Face Spaces** | [![Open in Spaces](https://img.shields.io/badge/Deploy_to_Spaces-0a0a0a?style=flat-square)](https://huggingface.co/new-space?sdk=docker) | **free** | Docker Space. Import this repo, add the variables as *Secrets*, plus `PORT=7860`. |
 | **Oracle Cloud** | [Always Free VM](https://www.oracle.com/cloud/free/) | **free forever** | ARM VM that never sleeps: the best free option. Use the VPS commands below. |
@@ -31,12 +37,14 @@ Each button opens the host with the repo selected and a form for the environment
 
 > The buttons deploy the **`main`** branch. If you are reading this on another branch, merge it into `main` first (or set the branch in the Deploy builder).
 
-**After it's running**
+## Step 3: Manage it
 
-1. Copy your app's `https://` address from the host.
-2. Open the **[Vin Bot app](https://vin-bot.vercel.app)** → *I already have a bot* → paste the address and your `API_TOKEN`.
-3. *More → Link WhatsApp*: scan the QR code, or get a pairing code.
-4. On hosts that wipe the disk (Heroku, Render, Koyeb, Hugging Face): open *More → Backup* and save **`SESSION_ID`** and **`BOT_CONFIG`** as variables, so the bot stays linked and keeps its settings after a restart.
+1. Copy your app's `https://` link from the host.
+2. Open the **[Vin Bot app](https://vin-bot.vercel.app)** → *Open my bot* → paste the link and your `API_TOKEN`.
+3. Set up the bot and your business replies.
+4. On hosts that wipe the disk (Heroku, Render, Koyeb, Hugging Face): open *More → Backup* and save **`BOT_CONFIG`** as a variable, so the bot keeps its settings after a restart.
+
+Skipped step 1? The bot can also pair after deploying: open *Connect* in the app and use a QR code or pairing code.
 
 **Keep it awake (free hosts):** a bot only answers while it runs. On Render, Koyeb and Hugging Face, add a free uptime monitor (for example UptimeRobot or cron-job.org) that opens `https://<your-app>/health` every 5 minutes. Oracle Cloud, Google Cloud, Railway and paid Heroku dynos don't sleep.
 

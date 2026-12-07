@@ -160,6 +160,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 function serveWeb(pathname, res) {
     if (pathname === '/' || pathname === '/dashboard' || pathname === '/app') pathname = '/index.html';
     if (!/^\/[\w./-]+$/.test(pathname) || pathname.includes('..')) return false;
+    if (/^\/(api|node_modules)\//.test(pathname)) return false; // Vercel functions live in web/api
     const file = path.join(WEB_DIR, pathname);
     const type = MIME[path.extname(file)];
     if (!type || !file.startsWith(WEB_DIR + path.sep)) return false;

@@ -1,5 +1,5 @@
 // Vin Bot service worker: caches the app shell only. API calls are never cached.
-const CACHE = 'vinbot-v2';
+const CACHE = 'vinbot-v3';
 const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 

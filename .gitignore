@@ -35,3 +35,6 @@ yarn-error.log*
 
 data/chatlog.json
 data/ai_memory.json
+
+# local link used to test the site function
+web/node_modules

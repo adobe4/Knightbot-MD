@@ -4,6 +4,8 @@
 
 const REPO_DEFAULT = 'https://github.com/adobe4/Knightbot-MD';
 const BRANCH_DEFAULT = 'main';
+// Free pairing runs on the Vin Bot site (Vercel). From a copy served by a bot, call the site.
+const PAIR_API = (/\.vercel\.app$/.test(location.hostname) ? '' : 'https://vin-bot.vercel.app') + '/api/pair-session';
 
 // ---------- icons (line icons, 24px grid) ----------
 const P = {
@@ -19,6 +21,7 @@ const P = {
   archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   upload: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
   server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
   phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   right: '<path d="m9 18 6-6-6-6"/>', left: '<path d="m15 18-6-6 6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -109,6 +112,7 @@ async function api(method, path, body, b = bot()) {
 // ---------- chrome (sidebar, top bar, tabs) ----------
 const NAV = [['home', 'home', 'Home'], ['connect', 'link', 'Connect'], ['bot', 'bot', 'Bot'], ['business', 'briefcase', 'Business'], ['more', 'grid', 'More']];
 const MORE = [['chats', 'chat', 'Chats'], ['inbox', 'inbox', 'Inbox'], ['broadcast', 'megaphone', 'Broadcast'], ['agents', 'plug', 'AI agents'], ['backup', 'archive', 'Backup'], ['deploy', 'upload', 'Deploy'], ['bots', 'server', 'Your bots']];
+const START = [['start', 'home', 'Start'], ['pair', 'link', 'Pair WhatsApp'], ['deploy', 'upload', 'Deploy'], ['login', 'server', 'Open my bot']];
 const MORE_SUB = { chats: 'Read and answer conversations', inbox: 'Messages waiting for you in agent mode', broadcast: 'Send one message to all your groups', agents: 'Let Claude, Cursor or any AI agent run the bot', backup: 'Keep the bot paired after a restart' };
 function statusPill(s) {
   if (!bot()) return '';
@@ -124,8 +128,9 @@ function renderChrome(active) {
   const s = lastStatus, pend = s?.pendingMessages || 0, has = !!bot();
   const dot = k => (k === 'inbox' && pend ? `<span class="dot">${pend}</span>` : '');
   $('side').innerHTML = `${switcherHtml()}
-    <nav>${has ? NAV.slice(0, 4).map(([k, ic, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${I(ic)}${l}</a>`).join('') + '<div class="group">Tools</div>' : ''}
-    ${MORE.filter(m => has || ['deploy', 'bots'].includes(m[0])).map(([k, ic, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${I(ic)}${l}${dot(k)}</a>`).join('')}</nav>
+    <nav>${has ? NAV.slice(0, 4).map(([k, ic, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${I(ic)}${l}</a>`).join('') + '<div class="group">Tools</div>' +
+      MORE.map(([k, ic, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${I(ic)}${l}${dot(k)}</a>`).join('')
+      : START.map(([k, ic, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${I(ic)}${l}</a>`).join('')}</nav>
     <div style="margin-top:auto">${statusPill(s)}</div>`;
   $('top').innerHTML = `${switcherHtml()}${statusPill(s)}`;
   const tabOf = NAV.some(n => n[0] === active) ? active : 'more';
@@ -154,7 +159,7 @@ function botPicker() {
 }
 function botFormHtml(p, b, inline) {
   return `<div class="card rows">
-      ${field('Bot address', input('bfUrl', p.url, 'https://your-bot.up.railway.app', 'url'), inline ? '' : 'Leave empty if you opened this page from the bot itself.')}
+      ${field('Your bot\'s link', input('bfUrl', p.url, 'https://your-bot.koyeb.app', 'url'), 'The https:// link the host gave your bot after deploying.')}
       ${field('API token', input('bfToken', p.token, 'Your API_TOKEN', 'password'), 'Send <span class="mono">.apitoken</span> to the bot on WhatsApp if you don\'t have it.')}
       ${b ? field('Name', input('bfName', p.name, 'Vin Bot')) : ''}
     </div>
@@ -163,7 +168,7 @@ function botFormHtml(p, b, inline) {
 function botForm(prefill = {}) {
   const b = prefill.id ? bots.find(x => x.id === prefill.id) : null;
   const p = { name: '', url: '', token: '', ...b, ...prefill };
-  openSheet(`<h3>${b ? 'Edit bot' : 'Connect a bot'}</h3><p>Use the web address of your running bot and its API token.</p>${botFormHtml(p, b, false)}`);
+  openSheet(`<h3>${b ? 'Edit bot' : 'Connect a bot'}</h3><p>The link of your running bot and its API token.</p>${botFormHtml(p, b, false)}`);
   bindBotForm(b);
 }
 function bindBotForm(b) {
@@ -190,10 +195,118 @@ const V = {};
 V.login = () => {
   view().innerHTML = `<div class="login">
     <img class="mark" src="icons/icon.svg" alt="">
-    <h1>Vin Bot</h1><p>Connect to your WhatsApp bot</p>
+    <h1>Open my bot</h1><p>For a bot that is already deployed and running.</p>
     ${botFormHtml({ url: '', token: '' }, null, true)}
-    <div class="alt">No bot yet? <a href="#/deploy">Deploy one</a></div></div>`;
+    <div class="alt">No bot yet? <a href="#/start">Start here</a></div></div>`;
   bindBotForm(null);
+};
+
+V.start = () => {
+  const ses = LS.get('session', null), dep = LS.get('deploy', {});
+  const steps = [
+    ['#/pair', 'Pair WhatsApp', ses ? 'Paired +' + ses.number : 'Free, right here. Takes a minute.', !!ses],
+    ['#/deploy', 'Deploy the bot', 'Put it on a server so it runs day and night', !!dep.deployed],
+    ['#/login', 'Open my bot', 'Change settings, business replies and more', false]
+  ];
+  view().innerHTML = `<div class="login" style="max-width:480px">
+    <img class="mark" src="icons/icon.svg" alt="">
+    <h1>Vin Bot</h1><p>A WhatsApp bot for your business, in three steps.</p>
+    <div class="card rows" style="text-align:left">${steps.map(([h, t, sub, done], i) => `<a class="row step ${done ? 'done' : ''}" href="${h}"><span class="num">${done ? I('check') : i + 1}</span><div class="txt"><b>${t}</b><small>${esc(sub)}</small></div><span class="end">${I('right')}</span></a>`).join('')}</div>
+    <div class="alt">Already have a bot running? <a href="#/login">Open it</a></div></div>`;
+};
+
+V.pair = () => {
+  let ctrl = null, tick = null;
+  const stop = () => { try { ctrl?.abort(); } catch { } clearInterval(tick); };
+  addEventListener('hashchange', stop, { once: true });
+  const ses = LS.get('session', null);
+  const shell = body => `<a class="back" href="#/start">${I('left')}Back</a>${head('Pair WhatsApp', 'Link your number and get a session ID for your bot. Free. Nothing is stored here.')}${body}`;
+
+  const form = (err) => {
+    stop();
+    view().innerHTML = shell(`${ses ? `<div class="note" style="margin-bottom:12px">${I('check')}<span>You already paired +${esc(ses.number)}. <a href="#" id="pShow">Show the session ID</a> or pair again below.</span></div>` : ''}
+      <div class="card rows">
+        ${field('Your WhatsApp number', input('pNum', LS.get('pairNum', ''), '255712345678', 'tel'), 'Country code and number. No + and no leading 0.')}
+        <div class="field"><button class="btn block" id="pGo" type="button">Get pairing code</button></div>
+      </div>
+      ${err ? `<div class="note" style="margin-top:12px;color:var(--red,#b91c1c)">${I('info')}<span>${esc(err)}</span></div>` : ''}
+      <div class="alt" style="text-align:center;margin-top:16px">Have another phone or a computer? <a href="#" id="pQr">Use a QR code instead</a></div>`);
+    $('pGo').onclick = () => { const n = val('pNum').replace(/\D/g, ''); LS.set('pairNum', n); begin({ number: n }); };
+    $('pNum').onkeydown = e => { if (e.key === 'Enter') $('pGo').click(); };
+    $('pQr').onclick = e => { e.preventDefault(); begin({ mode: 'qr' }); };
+    if ($('pShow')) $('pShow').onclick = e => { e.preventDefault(); done(ses); };
+  };
+
+  const waiting = (q) => {
+    view().innerHTML = shell(`<div class="card">
+      ${q.mode === 'qr'
+        ? `<div class="qrbox"><div class="qr" id="pQrImg"><span class="spin"></span></div></div>
+           <div style="padding:0 18px 18px"><ol class="steps"><li>Open WhatsApp on your phone</li><li>Settings, then Linked devices, then Link a device</li><li>Point the phone at this QR code</li></ol></div>`
+        : `<div style="padding:18px 16px 4px"><div class="code" id="pCode" title="Tap to copy"><span class="spin"></span></div>
+           <div class="muted small" style="text-align:center;margin-top:8px" id="pHint">Getting your code…</div></div>
+           <div style="padding:12px 18px 18px"><ol class="steps"><li>Open WhatsApp on +${esc(q.number)}</li><li>Settings, then Linked devices, then Link a device</li><li>Tap <b>Link with phone number instead</b></li><li>Type the code above</li></ol></div>`}
+      </div>
+      <div class="note" style="margin-top:12px" id="pState"><span class="spin" style="width:14px;height:14px;flex:none;margin-top:2px"></span><span>Waiting for you to link the device… <span id="pLeft"></span></span></div>
+      <div class="actions" style="margin-top:16px"><button class="btn ghost block" id="pCancel" type="button">Cancel</button></div>`);
+    $('pCancel').onclick = () => form();
+    const t0 = Date.now();
+    tick = setInterval(() => { const l = Math.max(0, 270 - Math.round((Date.now() - t0) / 1000)); if ($('pLeft')) $('pLeft').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')} left`; }, 1000);
+  };
+
+  const done = (r) => {
+    stop();
+    view().innerHTML = shell(`<div class="card rows">
+        <div class="row"><span class="ic">${I('check')}</span><div class="txt"><b>Paired +${esc(r.number)}</b><small>Your session ID is ready. It was also sent to your own WhatsApp chat.</small></div></div>
+        ${field('Session ID', `<textarea id="pSes" readonly style="min-height:96px;font:12px/1.4 var(--mono)">${esc(r.session)}</textarea>`, 'This is the key to your WhatsApp. Never share it. To cut it off, remove the device in WhatsApp, Linked devices.')}
+        <div class="field"><div class="actions"><button class="btn ghost" id="pCopy" type="button">${I('copy')}Copy</button></div></div>
+      </div>
+      <div class="actions" style="margin-top:16px"><a class="btn block" href="#/deploy">Next: deploy the bot${I('right')}</a></div>
+      <div class="alt" style="text-align:center;margin-top:16px"><a href="#" id="pAgain">Pair another number</a></div>`);
+    $('pCopy').onclick = () => copy(r.session);
+    $('pAgain').onclick = e => { e.preventDefault(); LS.set('session', null); form(); };
+  };
+
+  const begin = async (q) => {
+    if (!q.mode && !/^[1-9]\d{7,14}$/.test(q.number)) return form('Enter the number with the country code, without + or a leading 0. Example: 255712345678');
+    waiting(q);
+    ctrl = new AbortController();
+    let result = null, error = null;
+    try {
+      const r = await fetch(PAIR_API + '?' + new URLSearchParams(q), { signal: ctrl.signal });
+      if (!r.body) throw new Error('This browser can\'t pair. Try Chrome.');
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (; ;) {
+        const { value, done: end } = await reader.read();
+        if (end) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, i); buf = buf.slice(i + 1);
+          let m; try { m = JSON.parse(ln); } catch { continue; }
+          if (m.type === 'code' && $('pCode')) {
+            const fresh = $('pCode').dataset.code;
+            $('pCode').textContent = m.code; $('pCode').dataset.code = m.code;
+            $('pCode').onclick = () => copy(m.code.replace('-', ''));
+            $('pHint').textContent = fresh ? 'The old code expired. Use this new one.' : 'Tap the code to copy it.';
+          }
+          if (m.type === 'qr' && $('pQrImg')) $('pQrImg').innerHTML = `<img src="${m.image}" alt="QR code">`;
+          if (m.type === 'linked' && $('pState')) $('pState').lastElementChild.textContent = 'Linked. Preparing your session ID…';
+          if (m.type === 'session') result = m;
+          if (m.type === 'error') error = m.message;
+        }
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      error = 'Could not reach the pairing service. Check your internet and try again.';
+    }
+    if (result) {
+      LS.set('session', { number: result.number, session: result.session });
+      const d = LS.get('deploy', {}); d.env = { ...(d.env || {}), SESSION_ID: result.session, OWNER_NUMBER: d.env?.OWNER_NUMBER || result.number }; LS.set('deploy', d);
+      toast('WhatsApp paired'); done(result);
+    } else if (location.hash.startsWith('#/pair')) form(error || 'The pairing stopped. Try again.');
+  };
+  form();
 };
 
 V.home = async () => {
@@ -547,22 +660,21 @@ V.install = () => {
 
 // ---------- deploy ----------
 const ENV_FIELDS = [
+  { k: 'SESSION_ID', label: 'Session ID', secret: true, link: true, area: true, req: true, hint: 'From the Pair WhatsApp step. Keeps the bot paired.' },
   { k: 'OWNER_NUMBER', label: 'Your WhatsApp number', ph: '255712345678', type: 'tel', req: true, hint: 'Country code and number, no +' },
   { k: 'API_TOKEN', label: 'API token', token: true, req: true, hint: 'The password for this app and for AI agents. Keep it secret.' },
   { k: 'BOT_NAME', label: 'Bot name', def: 'Vin Bot' },
-  { k: 'PREFIX', label: 'Command prefix', def: '.' },
-  { k: 'TIMEZONE', label: 'Timezone', def: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC') },
-  { k: 'AI_PROVIDER', label: 'AI provider', opts: PROVIDERS.filter(p => p[0] !== 'ollama'), def: 'anthropic' },
-  { k: 'AI_API_KEY', label: 'AI API key', secret: true, type: 'password', hint: 'Optional now. You can add it later in Business.' },
-  { k: 'BUSINESS_NAME', label: 'Business name', def: 'My Business' },
-  { k: 'BUSINESS_INSTRUCTIONS', label: 'Instructions for the AI', area: true, ph: 'What you sell, prices, delivery, tone…' },
-  { k: 'PAIRING_NUMBER', label: 'Pairing number', ph: 'Optional', type: 'tel', adv: true, hint: 'Prints a pairing code in the logs at start. You can also pair from the app.' },
+  { k: 'PREFIX', label: 'Command prefix', def: '.', adv: true },
+  { k: 'TIMEZONE', label: 'Timezone', def: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), adv: true },
+  { k: 'AI_PROVIDER', label: 'AI provider', opts: PROVIDERS.filter(p => p[0] !== 'ollama'), def: 'anthropic', adv: true },
+  { k: 'AI_API_KEY', label: 'AI API key', secret: true, type: 'password', hint: 'You can also add it later in the app, under Business.', adv: true },
+  { k: 'BUSINESS_NAME', label: 'Business name', def: 'My Business', adv: true },
+  { k: 'BUSINESS_INSTRUCTIONS', label: 'Instructions for the AI', area: true, ph: 'What you sell, prices, delivery, tone…', adv: true },
   { k: 'GROQ_API_KEY', label: 'Groq API key (voice notes)', secret: true, type: 'password', adv: true },
   { k: 'AI_MODEL', label: 'AI model', ph: 'Default', adv: true },
   { k: 'AUTO_STATUS_VIEW', label: 'Auto view status', bool: true, def: 'true', adv: true },
   { k: 'AUTO_STATUS_REACT', label: 'Auto like status', bool: true, def: 'false', adv: true },
   { k: 'AUTO_REPLY', label: 'Auto-reply on at start', bool: true, def: 'false', adv: true },
-  { k: 'SESSION_ID', label: 'SESSION_ID', secret: true, area: true, adv: true, hint: 'From Backup, to move an already-paired bot' },
   { k: 'BOT_CONFIG', label: 'BOT_CONFIG', secret: true, area: true, adv: true, hint: 'From Backup, to keep your settings' }
 ];
 function deployState() {
@@ -582,32 +694,33 @@ V.deploy = () => {
     if (f.token) return field(f.label, `<div class="inline">${input(id, v)}<button class="btn ghost icon" id="regen" type="button" title="New token">${I('refresh')}</button></div>`, f.hint);
     return field(f.label, input(id, v, f.ph || '', f.type || 'text'), f.hint);
   };
-  view().innerHTML = `${bot() ? '' : `<a class="back" href="#/home">${I('left')}Back</a>`}${head('Deploy a bot', 'Fill in your settings once. The deploy buttons open the host with these values filled in, and you can still change them there.')}
+  view().innerHTML = `${bot() ? '' : `<a class="back" href="#/start">${I('left')}Back</a>`}${head('Deploy the bot', 'Put your bot on a server so it runs day and night. The buttons open the host with your settings filled in.')}
+    ${s.env.SESSION_ID ? '' : `<div class="note" style="margin-bottom:12px">${I('info')}<span>Pair WhatsApp first to get your session ID. <a href="#/pair">Pair now</a></span></div>`}
     ${section('1. Your settings', ENV_FIELDS.filter(f => !f.adv).map(f2h).join(''))}
-    <div class="card" style="margin-top:12px"><details><summary>More settings${I('down')}</summary><div class="rows">
+    <div class="card" style="margin-top:12px"><details><summary>More settings (optional, you can change them later in the app)${I('down')}</summary><div class="rows">
       ${ENV_FIELDS.filter(f => f.adv).map(f2h).join('')}
       ${field('App name', input('d_app', s.appName))}
       ${field('GitHub repository', input('d_repo', s.repo, REPO_DEFAULT, 'url'), 'Use your own fork if you changed the code.')}
       ${field('Branch', input('d_branch', s.branch))}
-      ${switchRow('d_secrets', 'Put secret keys in deploy links', 'Off: add the AI key, Groq key, SESSION_ID and BOT_CONFIG on the host yourself', s.secretsInLinks)}
+      ${switchRow('d_secrets', 'Put secret keys in deploy links', 'Off: add the AI key, Groq key and BOT_CONFIG on the host yourself', s.secretsInLinks)}
     </div></details></div>
     <div class="sec"><h2>2. Choose a host</h2></div><div class="card rows" id="hosts"></div>
     <pre class="out" id="dOut" hidden style="margin-top:12px"></pre>
-    ${section('3. After it is running', `<div class="field"><ol class="steps"><li>Copy the app's https:// address from the host</li><li>Connect it here with your API token</li><li>Open Connect and pair your WhatsApp</li><li>On free hosts, save SESSION_ID and BOT_CONFIG from Backup</li></ol></div><div class="field"><button class="btn block" id="dAdd" type="button">Connect my new bot</button></div>`)}`;
+    ${section('3. After it is running', `<div class="field"><ol class="steps"><li>Wait until the host says it is running</li><li>Copy your app's https:// link from the host</li><li>Tap the button below and paste the link. The API token is already filled in.</li></ol></div><div class="field"><button class="btn block" id="dAdd" type="button">Connect my new bot</button></div>`)}`;
   const collect = () => {
     const env = {};
     for (const f of ENV_FIELDS) { const v = val('e_' + f.k); env[f.k] = f.bool ? String(!!v) : (v || '').trim(); }
     const st = { env, repo: (val('d_repo') || REPO_DEFAULT).trim().replace(/\/+$/, '').replace(/\.git$/, ''), branch: (val('d_branch') || BRANCH_DEFAULT).trim(), appName: (val('d_app') || 'vin-bot').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'), secretsInLinks: !!val('d_secrets') };
-    LS.set('deploy', st); return st;
+    LS.set('deploy', { ...LS.get('deploy', {}), ...st }); return st;
   };
   const draw = () => { const st = collect(); $('hosts').innerHTML = hostsHtml(st); bindHosts(st); };
   view().querySelectorAll('input,select,textarea').forEach(el => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', draw));
   $('regen').onclick = () => { $('e_API_TOKEN').value = genToken(); draw(); };
-  $('dAdd').onclick = () => { const st = collect(); botForm({ token: st.env.API_TOKEN }); };
+  $('dAdd').onclick = () => { const st = collect(); LS.set('deploy', { ...st, deployed: true }); botForm({ token: st.env.API_TOKEN }); };
   draw();
 };
 function envPairs(st, forLink) {
-  return ENV_FIELDS.filter(f => st.env[f.k] !== '' && (!forLink || !f.secret || st.secretsInLinks) && !(forLink && f.def !== undefined && st.env[f.k] === f.def && f.k !== 'BOT_NAME')).map(f => [f.k, st.env[f.k]]);
+  return ENV_FIELDS.filter(f => st.env[f.k] !== '' && (!forLink || !f.secret || f.link || st.secretsInLinks) && !(forLink && f.def !== undefined && st.env[f.k] === f.def && f.k !== 'BOT_NAME')).map(f => [f.k, st.env[f.k]]);
 }
 const dotenv = st => envPairs(st, false).map(([k, v]) => `${k}=${/[\s#"'$`\\]/.test(v) ? JSON.stringify(v) : v}`).join('\n');
 function hostsHtml(st) {
@@ -647,15 +760,15 @@ function bindHosts(st) {
 
 // ---------- router ----------
 let current = 'home';
-const PUBLIC = ['deploy', 'install', 'bots'];
+const PUBLIC = ['start', 'pair', 'login', 'deploy', 'install', 'bots'];
 async function route() {
   clearInterval(timer); timer = null; closeSheet(); saver = null; setDirty(false);
   view().removeEventListener('input', onEdit); view().removeEventListener('change', onEdit);
-  const [name, arg] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
-  current = V[name] && name !== 'login' ? name : 'home';
+  const [name, arg] = (location.hash.replace(/^#\/?/, '') || (bot() ? 'home' : 'start')).split('/');
+  current = V[name] ? name : bot() ? 'home' : 'start';
   renderChrome(current);
   scrollTo(0, 0);
-  if (!bot() && !PUBLIC.includes(current)) return V.login();
+  if (!bot() && !PUBLIC.includes(current)) { current = 'start'; renderChrome(current); return V.start(); }
   loading();
   try { await V[current](arg); } catch (e) {
     view().innerHTML = `${empty('info', 'Something went wrong', esc(e.message))}<div class="actions" style="max-width:360px;margin:0 auto"><button class="btn" id="retry" type="button">Try again</button>${bot() ? '<button class="btn ghost" id="editBot" type="button">Edit bot</button>' : ''}</div>`;
