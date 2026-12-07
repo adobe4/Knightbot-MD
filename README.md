@@ -26,9 +26,9 @@ Each button opens the host with the repo selected and a form for the environment
 
 | Host | Button | Cost | Notes |
 |---|---|---|---|
-| **Heroku** | [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy?template=https://github.com/adobe4/Knightbot-MD) | from $5/mo | Most reliable one-click. Uses `app.json`, so every variable is listed with a description. |
-| **Render** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD) | **free** | Uses `render.yaml` and asks for each value. Free services sleep after 15 min with no traffic (see *Keep it awake*). |
-| **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/Knightbot-MD&branch=main&name=vin-bot&ports=3000;http;/&env[SESSION_ID]=&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
+| **Heroku** | [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy?template=https://github.com/adobe4/vin-bot) | from $5/mo | Most reliable one-click. Uses `app.json`, so every variable is listed with a description. |
+| **Render** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adobe4/vin-bot) | **free** | Uses `render.yaml` and asks for each value. Free services sleep after 15 min with no traffic (see *Keep it awake*). |
+| **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/vin-bot&branch=main&name=vin-bot&ports=3000;http;/&env[SESSION_ID]=&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
 | **Railway** | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) | trial credit, then ~$5/mo | Always on. *Deploy from GitHub repo* → pick this repo → *Variables → Raw Editor* and paste the variables from the Deploy builder. |
 | **Hugging Face Spaces** | [![Open in Spaces](https://img.shields.io/badge/Deploy_to_Spaces-0a0a0a?style=flat-square)](https://huggingface.co/new-space?sdk=docker) | **free** | Docker Space. Import this repo, add the variables as *Secrets*, plus `PORT=7860`. |
 | **Oracle Cloud** | [Always Free VM](https://www.oracle.com/cloud/free/) | **free forever** | ARM VM that never sleeps: the best free option. Use the VPS commands below. |
@@ -75,7 +75,7 @@ The bot can run on any device that stays on and online. You don't need a host. R
 1. Install **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/). The Play Store version is outdated.
 2. Open Termux and run:
    ```
-   curl -fsSL https://raw.githubusercontent.com/adobe4/Knightbot-MD/main/scripts/termux.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/adobe4/vin-bot/main/scripts/termux.sh | bash
    ```
 3. Enter your number, then paste your `SESSION_ID` from [the pair page](https://vin-bot.vercel.app/#/pair).
 4. Open the dashboard link it prints in the phone's browser. The bot also sends it to your WhatsApp chat with yourself.
@@ -87,7 +87,7 @@ To keep it running: in Android settings, turn off battery optimization for Termu
 1. Install [Node.js LTS](https://nodejs.org) and [Git](https://git-scm.com).
 2. In a terminal (PowerShell on Windows):
    ```
-   git clone https://github.com/adobe4/Knightbot-MD vin-bot
+   git clone https://github.com/adobe4/vin-bot vin-bot
    cd vin-bot
    npm install --omit=dev --legacy-peer-deps
    ```
@@ -105,7 +105,7 @@ Turn off sleep in the PC's power settings, otherwise the bot stops when the scre
 
 ```bash
 curl -fsSL https://get.docker.com | sh          # install Docker (skip if you have it)
-git clone https://github.com/adobe4/Knightbot-MD vin-bot && cd vin-bot
+git clone https://github.com/adobe4/vin-bot vin-bot && cd vin-bot
 cp .env.example .env && nano .env                # OWNER_NUMBER, API_TOKEN, AI_API_KEY…
 docker build -t vin-bot .
 docker run -d --name vin-bot --restart unless-stopped --env-file .env -p 3000:3000 \
@@ -128,7 +128,7 @@ The quick tunnel address changes when the tunnel restarts. For a fixed one, use 
 - **MCP server** built in: Claude, ChatGPT, Cursor, n8n or your own agent can manage the bot and answer customers
 - **Auto status view** and **auto status like**, with a configurable or random emoji
 - **Anti-delete** and **anti-view-once**, sent to you or back into the chat
-- **Change the prefix**, ⏸**human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD)
+- **Change the prefix**, **human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD)
 
 Built on [Baileys](https://github.com/WhiskeySockets/Baileys) and Knightbot-MD.
 
@@ -137,7 +137,7 @@ Built on [Baileys](https://github.com/WhiskeySockets/Baileys) and Knightbot-MD.
 ## 1. Quick start without Docker
 
 ```bash
-git clone https://github.com/adobe4/Knightbot-MD vin-bot && cd vin-bot
+git clone https://github.com/adobe4/vin-bot vin-bot && cd vin-bot
 cp .env.example .env        # edit OWNER_NUMBER, API_TOKEN, AI_API_KEY, BUSINESS_INSTRUCTIONS...
 npm install --legacy-peer-deps
 npm start
@@ -337,6 +337,4 @@ This is **not** an official WhatsApp product. It uses the unofficial WhatsApp We
 - Do not use this bot to send bulk messages, spam, or for illegal purposes.
 
 ### License
-MIT License. You must use this software lawfully, keep the original license and copyright notices, and credit the original authors.
-
-Copyright (c) 2024 Professor. Business edition additions are released under the same license.
+MIT, see [LICENSE](LICENSE). Vin Bot is built on Knight Bot by Professor; the original copyright notice is kept as the license requires.

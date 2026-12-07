@@ -2,7 +2,7 @@
  * Bots are saved on this device only (localStorage): { id, name, url, token }. */
 'use strict';
 
-const REPO_DEFAULT = 'https://github.com/adobe4/Knightbot-MD';
+const REPO_DEFAULT = 'https://github.com/adobe4/vin-bot';
 const BRANCH_DEFAULT = 'main';
 // Free pairing runs on the Vin Bot site (Vercel). From a copy served by a bot, call the site.
 const PAIR_API = (/\.vercel\.app$/.test(location.hostname) ? '' : 'https://vin-bot.vercel.app') + '/api/pair-session';

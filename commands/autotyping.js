@@ -25,14 +25,9 @@ async function autotypingCommand(sock, chatId, message) {
             await sock.sendMessage(chatId, {
                 text: '❌ This command is only available for the owner!',
                 contextInfo: {
-                    forwardingScore: 1,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363161513685998@newsletter',
-                        newsletterName: 'KnightBot MD',
-                        serverMessageId: -1
+                    
+                    
                     }
-                }
             });
             return;
         }
@@ -56,14 +51,9 @@ async function autotypingCommand(sock, chatId, message) {
                 await sock.sendMessage(chatId, {
                     text: '❌ Invalid option! Use: .autotyping on/off',
                     contextInfo: {
-                        forwardingScore: 1,
-                        isForwarded: true,
-                        forwardedNewsletterMessageInfo: {
-                            newsletterJid: '120363161513685998@newsletter',
-                            newsletterName: 'KnightBot MD',
-                            serverMessageId: -1
+                        
+                        
                         }
-                    }
                 });
                 return;
             }
@@ -79,14 +69,9 @@ async function autotypingCommand(sock, chatId, message) {
         await sock.sendMessage(chatId, {
             text: `✅ Auto-typing has been ${config.enabled ? 'enabled' : 'disabled'}!`,
             contextInfo: {
-                forwardingScore: 1,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363161513685998@newsletter',
-                    newsletterName: 'KnightBot MD',
-                    serverMessageId: -1
+                
+                
                 }
-            }
         });
         
     } catch (error) {
@@ -94,14 +79,9 @@ async function autotypingCommand(sock, chatId, message) {
         await sock.sendMessage(chatId, {
             text: '❌ Error processing command!',
             contextInfo: {
-                forwardingScore: 1,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363161513685998@newsletter',
-                    newsletterName: 'KnightBot MD',
-                    serverMessageId: -1
+                
+                
                 }
-            }
         });
     }
 }

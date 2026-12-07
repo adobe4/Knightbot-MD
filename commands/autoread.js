@@ -25,14 +25,9 @@ async function autoreadCommand(sock, chatId, message) {
             await sock.sendMessage(chatId, {
                 text: '❌ This command is only available for the owner!',
                 contextInfo: {
-                    forwardingScore: 1,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363161513685998@newsletter',
-                        newsletterName: 'KnightBot MD',
-                        serverMessageId: -1
+                    
+                    
                     }
-                }
             });
             return;
         }
@@ -56,14 +51,9 @@ async function autoreadCommand(sock, chatId, message) {
                 await sock.sendMessage(chatId, {
                     text: '❌ Invalid option! Use: .autoread on/off',
                     contextInfo: {
-                        forwardingScore: 1,
-                        isForwarded: true,
-                        forwardedNewsletterMessageInfo: {
-                            newsletterJid: '120363161513685998@newsletter',
-                            newsletterName: 'KnightBot MD',
-                            serverMessageId: -1
+                        
+                        
                         }
-                    }
                 });
                 return;
             }
@@ -79,14 +69,9 @@ async function autoreadCommand(sock, chatId, message) {
         await sock.sendMessage(chatId, {
             text: `✅ Auto-read has been ${config.enabled ? 'enabled' : 'disabled'}!`,
             contextInfo: {
-                forwardingScore: 1,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363161513685998@newsletter',
-                    newsletterName: 'KnightBot MD',
-                    serverMessageId: -1
+                
+                
                 }
-            }
         });
         
     } catch (error) {
@@ -94,14 +79,9 @@ async function autoreadCommand(sock, chatId, message) {
         await sock.sendMessage(chatId, {
             text: '❌ Error processing command!',
             contextInfo: {
-                forwardingScore: 1,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363161513685998@newsletter',
-                    newsletterName: 'KnightBot MD',
-                    serverMessageId: -1
+                
+                
                 }
-            }
         });
     }
 }
@@ -152,7 +132,7 @@ function isBotMentionedInMessage(message, botNumber) {
         }
         
         // Check for bot name mentions (optional, can be customized)
-        const botNames = [global.botname?.toLowerCase(), 'bot', 'knight', 'knight bot'];
+        const botNames = [global.botname?.toLowerCase(), 'bot', 'vin', 'vin bot'];
         const words = textContent.toLowerCase().split(/\s+/);
         if (botNames.some(name => words.includes(name))) {
             return true;

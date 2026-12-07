@@ -1,10 +1,10 @@
-# Render Blueprint for Vin Bot: https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD
+# Render Blueprint for Vin Bot: https://render.com/deploy?repo=https://github.com/adobe4/vin-bot
 # Render asks for the values marked sync:false. Everything else can be changed later in the Vin Bot app.
 services:
   - type: web
     name: vin-bot
     runtime: docker
-    repo: https://github.com/adobe4/Knightbot-MD
+    repo: https://github.com/adobe4/vin-bot
     branch: main
     dockerfilePath: ./Dockerfile
     plan: free

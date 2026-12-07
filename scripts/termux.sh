@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Vin Bot on an Android phone (Termux). Run in Termux:
-#   curl -fsSL https://raw.githubusercontent.com/adobe4/Knightbot-MD/main/scripts/termux.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/adobe4/vin-bot/main/scripts/termux.sh | bash
 # Run it again any time to update and restart the bot. Your settings are kept.
 set -e
 DIR="$HOME/vin-bot"
-REPO="https://github.com/adobe4/Knightbot-MD"
+REPO="https://github.com/adobe4/vin-bot"
 
 echo "== Vin Bot: installing tools (a few minutes the first time) =="
 pkg update -y >/dev/null 2>&1 || true

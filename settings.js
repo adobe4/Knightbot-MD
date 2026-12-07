@@ -12,7 +12,7 @@ const settings = {
   storeWriteInterval: 10000,
   description: 'WhatsApp business bot with AI auto-replies, MCP control and group tools.',
   version: '3.0.0',
-  updateZipUrl: 'https://github.com/mruniquehacker/Knightbot-MD/archive/refs/heads/main.zip',
+  updateZipUrl: 'https://github.com/adobe4/vin-bot/archive/refs/heads/main.zip',
 };
 
 module.exports = settings;

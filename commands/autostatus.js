@@ -3,14 +3,9 @@ const path = require('path');
 
 const channelInfo = {
     contextInfo: {
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedNewsletterMessageInfo: {
-            newsletterJid: '120363161513685998@newsletter',
-            newsletterName: 'KnightBot MD',
-            serverMessageId: -1
+        
+        
         }
-    }
 };
 
 const botConfig = require('../lib/botConfig');
