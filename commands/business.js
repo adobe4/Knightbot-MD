@@ -8,7 +8,7 @@ const botConfig = require('../lib/botConfig');
 const { actions } = require('../server/actions');
 
 const COMMANDS = ['bizmenu', 'setprefix', 'setemoji', 'statusemoji', 'autoreply', 'setai', 'business', 'biz', 'antiviewonce', 'antivv',
-    'alwaysonline', 'pausebot', 'resumebot', 'botconfig', 'apitoken', 'save', 'autostatusreact'];
+    'alwaysonline', 'pausebot', 'resumebot', 'botconfig', 'apitoken', 'save', 'autostatusreact', 'getsession', 'exportconfig', 'dashboard'];
 
 const onOff = v => (/^(on|enable|true|yes|1)$/i.test(v) ? true : /^(off|disable|false|no|0)$/i.test(v) ? false : null);
 const yes = b => (b ? '✅ ON' : '❌ OFF');
@@ -41,6 +41,9 @@ ${p}setai key <api-key>
 ${p}setai model <model>
 ${p}setai baseurl <url>
 ${p}setai test <message>
+${p}setai voice auto|groq|openai|gemini|off [key]
+${p}setai vision on/off
+${p}autoreply media on/off  (understand voice notes & images)
 
 *Businesses / instructions*
 ${p}biz list | ${p}biz show [id]
@@ -63,7 +66,11 @@ ${p}antidelete on/off [chat|owner]
 ${p}antiviewonce on/off [chat|owner]
 ${p}alwaysonline on/off
 ${p}save  (reply to a status to save it)
-${p}botconfig | ${p}apitoken`;
+${p}botconfig | ${p}apitoken | ${p}dashboard
+
+*Backup (Heroku)*
+${p}getsession   (SESSION_ID, sent to your own chat)
+${p}exportconfig (BOT_CONFIG, sent to your own chat)`;
 }
 
 async function saveStatus(sock, chatId, message) {
@@ -217,6 +224,7 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
                 if (a === 'groups') { const g = !!onOff(args[1]); actions.updateSettings({ autoReplyGroups: g }); await reply(`✅ Group replies (when mentioned) ${yes(g)}`); break; }
                 if (a === 'takeover') { actions.updateSettings({ humanTakeoverMinutes: Number(args[1]) || 0 }); await reply(`✅ Bot pauses ${Number(args[1]) || 0} min in a chat after you reply manually (0 = never)`); break; }
                 if (a === 'delay') { actions.updateSettings({ autoReplyCooldownSeconds: Number(args[1]) || 0 }); await reply(`✅ Reply delay: ${Number(args[1]) || 0}s`); break; }
+                if (a === 'media') { const v = !!onOff(args[1]); actions.updateSettings({ understandMedia: v }); await reply(`✅ Voice notes & images understood: ${yes(v)}`); break; }
                 if (a === 'ack') { const t = rest.replace(/^ack\s*/i, ''); actions.updateSettings({ agentAckMessage: /^off$/i.test(t) ? '' : t }); await reply('✅ Agent acknowledgement updated'); break; }
                 const ar = botConfig.get().autoReply;
                 await reply(`*💬 Auto-reply*\nEnabled: ${yes(ar.enabled)}\nMode: ${ar.mode}\nGroups: ${yes(ar.groups)}\nDelay: ${ar.cooldownSeconds}s\nHuman takeover: ${ar.humanTakeoverMinutes} min\n\nUsage: ${p}autoreply on/off | mode ai/agent/keywords | groups on/off | takeover <min> | delay <sec> | ack <text|off>`);
@@ -235,6 +243,16 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
                 }
                 if (a === 'model') { const r = actions.setAi({ model: args[1] || '' }); await reply(`✅ Model: ${r.effectiveModel}`); break; }
                 if (a === 'baseurl') { actions.setAi({ baseUrl: args[1] || '' }); await reply(`✅ Base URL: ${args[1] || 'default'}`); break; }
+                if (a === 'voice') {
+                    const prov = (args[1] || '').toLowerCase();
+                    if (!['auto', 'groq', 'openai', 'gemini', 'off'].includes(prov)) { await reply('❌ Usage: setai voice auto|groq|openai|gemini|off [api-key]'); break; }
+                    actions.setAi({ transcriptionProvider: prov, ...(args[2] ? { transcriptionApiKey: args[2] } : {}) });
+                    if (args[2]) { try { await sock.sendMessage(chatId, { delete: message.key }); } catch { } }
+                    const tr = require('../lib/ai').transcriptionSettings();
+                    await reply(`✅ Voice transcription: ${prov}${tr ? ` → using ${tr.provider} (${tr.model})` : prov === 'off' ? '' : ' ⚠️ no usable key found, add one: setai voice groq <key>'}`);
+                    break;
+                }
+                if (a === 'vision') { const v = !!onOff(args[1]); actions.setAi({ vision: v }); await reply(`✅ AI sees images: ${yes(v)}`); break; }
                 if (a === 'test') {
                     const q = rest.replace(/^test\s*/i, '') || 'Hi, what do you sell?';
                     const r = await actions.draftReply(null, q);
@@ -285,6 +303,21 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
             }
 
             case 'save': await reply(await saveStatus(sock, chatId, message)); break;
+
+            case 'getsession':
+            case 'exportconfig': {
+                const self = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+                const isSession = cmd === 'getsession';
+                const value = isSession ? actions.exportSession().SESSION_ID : actions.exportConfig().BOT_CONFIG;
+                await sock.sendMessage(self, { text: `${isSession ? 'SESSION_ID' : 'BOT_CONFIG'}=${value}` });
+                await sock.sendMessage(self, { text: `⚠️ Keep this secret. ${isSession ? 'It gives full access to this WhatsApp account.' : 'It contains your API keys.'}\nPaste it as a config var on Heroku so the bot ${isSession ? 'stays linked' : 'keeps its settings'} after restarts.` });
+                if (chatId !== self) await reply('🔐 Sent to your own chat (Message yourself).');
+                break;
+            }
+
+            case 'dashboard':
+                await reply(`🖥️ Dashboard: https://<your-domain>/dashboard\n🔗 Link page: https://<your-domain>/pair\nLog in with your API token (${p}apitoken).`);
+                break;
         }
     } catch (e) {
         await reply(`❌ ${e.message}`);

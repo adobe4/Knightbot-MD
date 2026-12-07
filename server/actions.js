@@ -46,6 +46,7 @@ const SETTINGS_MAP = {
     agentAckMessage: 'autoReply.agentAckMessage',
     agentFallbackSeconds: 'autoReply.agentFallbackSeconds',
     autoReplyErrorMessage: 'autoReply.errorMessage',
+    understandMedia: 'autoReply.understandMedia',
     webhookUrl: 'webhook.url',
     webhookSecret: 'webhook.secret'
 };
@@ -100,8 +101,14 @@ const actions = {
         return { changed, settings: botConfig.getPublic() };
     },
 
-    setAi({ provider, apiKey, model, baseUrl, maxTokens, temperature, historyLength, effort }) {
+    setAi({ provider, apiKey, model, baseUrl, maxTokens, temperature, historyLength, effort, vision, transcriptionProvider, transcriptionApiKey, transcriptionModel }) {
         const patch = {};
+        if (vision !== undefined) patch.vision = vision;
+        const tr = {};
+        if (transcriptionProvider !== undefined) tr.provider = transcriptionProvider;
+        if (transcriptionApiKey !== undefined) tr.apiKey = transcriptionApiKey;
+        if (transcriptionModel !== undefined) tr.model = transcriptionModel;
+        if (Object.keys(tr).length) patch.transcription = tr;
         if (provider) patch.provider = provider.toLowerCase();
         if (apiKey !== undefined) patch.apiKey = apiKey;
         if (model !== undefined) patch.model = model;
@@ -204,6 +211,31 @@ const actions = {
         if (text) turns.push({ role: 'user', content: text });
         const draft = await ai.generate({ system: autoReply.buildSystemPrompt(business, { jid, isGroup: !!jid?.endsWith('@g.us') }), turns });
         return { business: business.id, draft };
+    },
+
+    // ---- linking ------------------------------------------------------------------------------
+    linkInfo(withQrImage) { return runtime.linkInfo({ withQrImage }); },
+    async requestPairingCode(number) {
+        const code = await runtime.requestPairing(number);
+        return { pairingCode: code, howTo: 'WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead → enter the code' };
+    },
+
+    /** SESSION_ID for hosts that wipe the disk (Heroku). Secret: gives full access to the WhatsApp account. */
+    exportSession() {
+        const fs = require('fs');
+        const p = require('path').join(process.env.SESSION_DIR || './session', 'creds.json');
+        if (!fs.existsSync(p)) throw new Error('Not linked yet: no creds.json');
+        return { SESSION_ID: require('zlib').gzipSync(fs.readFileSync(p)).toString('base64') };
+    },
+    /** BOT_CONFIG for hosts that wipe the disk. Contains API keys: keep it secret. */
+    exportConfig() { return { BOT_CONFIG: botConfig.exportConfig() }; },
+
+    async getMessageMedia(messageId) {
+        const msg = chatLog.getRaw(messageId);
+        if (!msg) throw new Error('Message not found (media is only kept in memory since the last restart)');
+        const media = await autoReply.extractMedia(msg);
+        if (!media.image && media.transcript === undefined) throw new Error('This message has no image or voice note');
+        return media;
     },
 
     clearMemory(chat) { ai.clearHistory(chat ? toJid(chat) : undefined); return { cleared: chat || 'all' }; }

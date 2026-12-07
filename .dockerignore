@@ -10,3 +10,5 @@ baileys_store.json
 data/botconfig.json
 data/api_token.txt
 data/pending.json
+data/chatlog.json
+data/ai_memory.json

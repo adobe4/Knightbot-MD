@@ -76,6 +76,7 @@ function buildMcpServer() {
         agentAckMessage: z.string().optional().describe('Agent mode: instant acknowledgement sent while the agent works ("" = none)'),
         agentFallbackSeconds: z.number().min(0).optional().describe('Agent mode: built-in AI replies if no agent answered after N seconds (0 = never)'),
         autoReplyErrorMessage: z.string().optional(),
+        understandMedia: z.boolean().optional().describe('Transcribe customer voice notes and show images to the AI'),
         webhookUrl: z.string().optional().describe('POSTed for every message queued in agent mode ("" = off)'),
         webhookSecret: z.string().optional().describe('HMAC-SHA256 secret for the X-Signature-256 header')
     }, a => actions.updateSettings(a));
@@ -88,8 +89,19 @@ function buildMcpServer() {
         maxTokens: z.number().int().min(64).max(64000).optional(),
         temperature: z.number().min(0).max(2).optional().describe('Ignored for Anthropic'),
         effort: z.enum(['low', 'medium', 'high']).optional().describe('Anthropic effort level (default low, good for chat)'),
-        historyLength: z.number().int().min(2).max(100).optional().describe('Messages of conversation memory per chat')
+        historyLength: z.number().int().min(2).max(100).optional().describe('Messages of conversation memory per chat'),
+        vision: z.boolean().optional().describe('Send customer images to the AI (needs a vision-capable model)'),
+        transcriptionProvider: z.enum(['auto', 'openai', 'groq', 'gemini', 'off']).optional().describe('Voice-note transcription. auto = main provider if it can, else any GROQ/OPENAI/GEMINI key in env'),
+        transcriptionApiKey: z.string().optional().describe('Key for the transcription provider ("" = reuse main key / env)'),
+        transcriptionModel: z.string().optional()
     }, a => actions.setAi(a));
+
+    // ---- linking WhatsApp -------------------------------------------------------------------
+    tool('get_link_status', 'Is WhatsApp linked? If not, returns the current pairing code (if one was requested) and whether a QR code is available at /pair.', {}, () => actions.linkInfo(false), { readOnlyHint: true });
+
+    tool('request_pairing_code', 'Link WhatsApp without a QR: get an 8-character pairing code for the bot\'s phone number. The owner enters it in WhatsApp → Linked devices → Link with phone number instead.', {
+        number: z.string().describe('The bot\'s WhatsApp number in international format, e.g. 254712345678')
+    }, a => actions.requestPairingCode(a.number));
 
     // ---- businesses -------------------------------------------------------------------------
     tool('list_businesses', 'List business profiles (instructions sets), the active one and per-chat assignments.', {}, () => actions.listBusinesses(), { readOnlyHint: true });
@@ -150,6 +162,20 @@ function buildMcpServer() {
         fileName: z.string().optional(),
         mimetype: z.string().optional()
     }, a => actions.sendMedia(a.to, a));
+
+    server.registerTool('get_message_media', {
+        description: 'See the image or hear (transcribed) the voice note of a customer message. Use the ids in mediaMessageIds from get_pending_messages, or message ids from get_messages.',
+        inputSchema: { messageId: z.string() },
+        annotations: { readOnlyHint: true }
+    }, async ({ messageId }) => {
+        try {
+            const media = await actions.getMessageMedia(messageId);
+            const content = [];
+            if (media.image) content.push({ type: 'image', data: media.image.data, mimeType: media.image.mime });
+            if (media.transcript !== undefined) content.push({ type: 'text', text: media.transcript === null ? 'Voice note (no transcription provider configured: set one with set_ai_provider)' : `Voice note transcript: ${media.transcript}` });
+            return { content };
+        } catch (e) { return fail(e); }
+    });
 
     tool('react', 'React to a message with an emoji.', {
         chat, messageId: z.string(), emoji: z.string()

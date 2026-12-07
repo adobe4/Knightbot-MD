@@ -2,6 +2,9 @@
 
 A WhatsApp bot for businesses, built on [Baileys](https://github.com/WhiskeySockets/Baileys) and [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD):
 
+- 🔗 **Link with a QR code or a pairing code**, from the web page, the logs, the dashboard or an AI agent
+- 🖥️ **Web dashboard** for chats, settings, AI, businesses and backups
+- 🎤 **Understands voice notes** (transcription) and 📷 **images** sent by customers
 - 💬 **Automatic customer replies** by the built-in AI (your API key), by **any external AI agent** over **MCP** / REST / webhook, or by keyword rules
 - 🏢 **Several businesses**, each with its own AI instructions, FAQs and opening hours; a chat can use a specific business
 - 🧩 **MCP server** built in: Claude, ChatGPT, Cursor, n8n or your own agent can manage the bot and answer customers
@@ -21,10 +24,12 @@ npm install --legacy-peer-deps
 npm start
 ```
 
-Linking WhatsApp (first start only):
+Linking WhatsApp (first start only): open **`http://<server>:3000/pair?token=<API_TOKEN>`**. It shows both options side by side, and you can use either one:
 
-- **Pairing code:** set `PAIRING_NUMBER=2547XXXXXXXX` (the bot's number). The code is printed in the logs and shown at `http://<server>:3000/pair?token=<API_TOKEN>`. On the phone: *WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead*.
-- **QR code:** leave `PAIRING_NUMBER` empty and scan the QR in the logs or at `/pair?token=<API_TOKEN>`.
+- **Option 1, QR code:** *WhatsApp → Settings → Linked devices → Link a device*, then scan. The QR is also printed in the logs.
+- **Option 2, pairing code:** type the bot's number on the page and press *Get pairing code*. Then on the phone: *Linked devices → Link a device → Link with phone number instead*, and enter the code. You can also set `PAIRING_NUMBER=2547XXXXXXXX` to get a code in the logs at start, type the number at the terminal prompt, or have an AI agent call the MCP tool `request_pairing_code`.
+
+Then open **`http://<server>:3000/dashboard`** and log in with your API token.
 
 Keep it running with pm2:
 
@@ -45,7 +50,7 @@ Requires Node.js 20+ and `ffmpeg` (used by sticker and media commands).
 ### Heroku
 1. Create the app from this repo (`app.json` adds the Node.js and ffmpeg buildpacks), or push with git.
 2. Use a **Basic** (or higher) dyno: eco dynos sleep, and a sleeping bot can't reply.
-3. Heroku wipes the disk on every restart. After linking once, put your session in `SESSION_ID` (base64 of `session/creds.json`: `base64 -w0 session/creds.json`), and set your settings as config vars (`.env.example` lists them all), because changes made from chat or MCP are lost on restart.
+3. Heroku wipes the disk on every restart. After linking and setting things up, send **`.getsession`** and **`.exportconfig`** to the bot (or use the dashboard's *Backup* tab), and paste the results as the `SESSION_ID` and `BOT_CONFIG` config vars. The bot then stays linked and keeps its settings. Export again after you change settings.
 
 ### Docker
 ```bash
@@ -92,7 +97,30 @@ Several businesses (for example, if you run bots for several clients, or one num
 
 FAQ rules and business hours apply in every mode. The bot waits a moment (`.autoreply delay 2`) so that three quick messages get one reply. In groups it replies only when mentioned or replied to, and only if `.autoreply groups on`. When you type in a chat yourself from your phone, the bot stays quiet there for `.autoreply takeover 30` minutes (`.pausebot` / `.resumebot` to control it manually).
 
-## 4. Manage it with AI agents (MCP)
+### Voice notes and images
+
+With `.autoreply media on` (the default), voice notes are transcribed and images are shown to the AI, so it can answer *"how much is this one?"* with a photo, or a spoken question.
+
+- **Images** work with vision models: Claude, GPT-4o/4.1, Gemini. If your model can't read images, the bot answers from the text alone.
+- **Voice notes** need a transcription provider. OpenAI, Groq and Gemini can do it with your main key. **Anthropic can't transcribe audio**, so if you use Claude, add a Groq key (free tier): `.setai voice groq gsk_...`, or set `GROQ_API_KEY`.
+- In agent mode, `get_pending_messages` lists `mediaMessageIds`, and agents can look at them with the MCP tool `get_message_media`.
+
+## 4. Web dashboard
+
+`https://<your-domain>/dashboard`, log in with your API token. Tabs:
+
+- **Overview:** counters and status, auto-reply on/off
+- **Link WhatsApp:** QR code and pairing code
+- **Chats:** read conversations, reply, get an AI draft, pause the bot per chat, choose the business per chat
+- **Pending:** agent-mode queue
+- **Settings:** every option (prefix, status emoji, anti-delete, auto-reply, webhook…)
+- **AI:** provider, key, model, vision, voice transcription, and a test box
+- **Businesses:** instructions, FAQs and opening hours
+- **Backup:** SESSION_ID / BOT_CONFIG for Heroku, clear AI memory
+
+Chat history and AI memory are saved in `data/` and survive restarts.
+
+## 5. Manage it with AI agents (MCP)
 
 The bot serves an MCP endpoint (Streamable HTTP) at **`https://<your-domain>/mcp`**, protected by `Authorization: Bearer <API_TOKEN>`. Send `.apitoken` on WhatsApp to get the token sent to your own chat.
 
@@ -122,12 +150,13 @@ Then just ask, for example: *"Turn on auto-reply in agent mode, change the statu
 | `update_settings` | Prefix, status view/like/emoji, anti-delete, anti-view-once, auto-reply mode/groups/delay/takeover, webhook, always online… |
 | `set_ai_provider` | Provider, API key, model, base URL |
 | `list_businesses`, `get_business`, `upsert_business`, `delete_business`, `set_active_business`, `assign_business_to_chat` | Business profiles, instructions, FAQs, hours |
-| `list_chats`, `get_messages`, `get_pending_messages` | Read conversations and the queue of messages waiting for a reply |
+| `get_link_status`, `request_pairing_code` | Link WhatsApp without a QR |
+| `list_chats`, `get_messages`, `get_pending_messages`, `get_message_media` | Read conversations, the queue, and customer images / voice notes |
 | `reply`, `send_message`, `send_media`, `react`, `mark_handled` | Talk to customers |
 | `pause_chat`, `resume_chat` | Human takeover per chat |
 | `draft_ai_reply`, `clear_ai_memory` | Preview what the built-in AI would answer; reset memory |
 
-## 5. REST API and webhook
+## 6. REST API and webhook
 
 Same token: `Authorization: Bearer <API_TOKEN>`.
 
@@ -141,12 +170,14 @@ POST   /api/chats/:chat/reply {"text":"..."}     POST /api/chats/:chat/pause {"m
 GET    /api/pending                   DELETE /api/pending/:idOrChat
 POST   /api/send {"to":"254712345678","text":"Hi"}   (or {"to","url","type":"image","caption"})
 POST   /api/react {"chat","messageId","emoji"}       POST /api/draft {"chat","text"}
-GET    /health  (no auth)
+GET    /api/pair                      POST   /api/pair {"number":"254712345678"}   (QR image + pairing code)
+GET    /api/media/:messageId          GET    /api/export/session    GET /api/export/config    DELETE /api/memory
+GET    /health, /pair, /dashboard  (pages; data needs the token)
 ```
 
 In agent mode, if `WEBHOOK_URL` is set, every queued customer message is POSTed as `{"event":"message","message":{id, chatId, sender, senderName, text, business...},"business":{...}}`, with an `X-Signature-256: sha256=<hmac>` header when `WEBHOOK_SECRET` is set. Answer with `POST /api/chats/:chat/reply`. This works with n8n, Make, Zapier or your own code.
 
-## 6. WhatsApp commands
+## 7. WhatsApp commands
 
 Type `.menu` for everything, or `.bizmenu` for the business commands. With a custom prefix, use it instead of `.`.
 
@@ -161,6 +192,9 @@ Type `.menu` for everything, or `.bizmenu` for the business commands. With a cus
 | `.save` (reply to a status) | Save a status to your chat |
 | `.autoreply on/off/mode/groups/takeover/delay/ack` | Auto-reply settings |
 | `.setai provider/key/model/baseurl/test` | AI settings |
+| `.setai voice groq <key>` / `.setai vision on/off` / `.autoreply media on/off` | Voice notes and images |
+| `.getsession`, `.exportconfig` | Backups for Heroku (sent to your own chat) |
+| `.dashboard` | Dashboard and link page addresses |
 | `.biz list/show/add/use/set/faq/hours/timezone/assign/delete` | Businesses and instructions |
 | `.pausebot [min]` / `.resumebot` | Stop or resume the bot in the current chat |
 | `.alwaysonline on/off`, `.anticall`, `.pmblocker`, `.mode public/private` | Other owner settings |
@@ -168,12 +202,12 @@ Type `.menu` for everything, or `.bizmenu` for the business commands. With a cus
 
 Owner commands work from the bot's own number, from `OWNER_NUMBER`, and for sudo users (`.sudo add`).
 
-## 7. Tests
+## 8. Tests
 
 ```bash
 npm test
 ```
-This runs an end-to-end test with a fake WhatsApp connection (REST, MCP, auto-reply modes, human takeover, business commands). It makes no real WhatsApp or AI calls.
+This runs an end-to-end test with a fake WhatsApp connection (REST, MCP, auto-reply modes, human takeover, business commands, linking, pages, persistence), and AI tests against a local mock server (all providers, images, voice transcription). It makes no real WhatsApp or AI calls.
 
 ---
 

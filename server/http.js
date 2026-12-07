@@ -10,7 +10,6 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const QRCode = require('qrcode');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const { buildMcpServer } = require('./mcp');
 const { actions } = require('./actions');
@@ -85,7 +84,13 @@ const routes = [
     ['DELETE', /^\/api\/pending\/([^/]+)$/, m => actions.markHandled(decodeURIComponent(m[1]))],
     ['POST', /^\/api\/send$/, (m, b) => b?.url ? actions.sendMedia(b.to, b) : actions.sendMessage(b?.to, b?.text)],
     ['POST', /^\/api\/react$/, (m, b) => actions.react(b?.chat, b?.messageId, b?.emoji)],
-    ['POST', /^\/api\/draft$/, (m, b) => actions.draftReply(b?.chat, b?.text)]
+    ['POST', /^\/api\/draft$/, (m, b) => actions.draftReply(b?.chat, b?.text)],
+    ['GET', /^\/api\/pair$/, () => actions.linkInfo(true)],
+    ['POST', /^\/api\/pair$/, (m, b) => actions.requestPairingCode(b?.number)],
+    ['GET', /^\/api\/media\/([^/]+)$/, m => actions.getMessageMedia(decodeURIComponent(m[1]))],
+    ['GET', /^\/api\/export\/session$/, () => actions.exportSession()],
+    ['GET', /^\/api\/export\/config$/, () => actions.exportConfig()],
+    ['DELETE', /^\/api\/memory$/, (m, b, u) => actions.clearMemory(u.searchParams.get('chat') || undefined)]
 ];
 
 async function handleMcp(req, res) {
@@ -101,23 +106,57 @@ async function handleMcp(req, res) {
     await transport.handleRequest(req, res, body);
 }
 
-async function handlePair(res) {
-    const st = runtime.state;
-    if (st.connection === 'open') {
-        return send(res, 200, page('Connected', `<h2 class="ok">✅ WhatsApp is connected</h2><p>Linked as <code>${esc(st.user?.id)}</code>.</p>`), 'text/html');
-    }
-    let body = '<h2>Link your WhatsApp</h2>';
-    if (st.pairingCode) {
-        body += `<p>On your phone: <b>WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead</b>, then enter:</p><div class="code">${esc(st.pairingCode)}</div>`;
-    } else if (st.qr) {
-        const img = await QRCode.toDataURL(st.qr, { margin: 1, width: 300 });
-        body += `<p>Scan with <b>WhatsApp → Settings → Linked devices → Link a device</b>:</p><img src="${img}" alt="QR code">`;
-    } else {
-        body += `<p class="warn">Waiting for WhatsApp… (status: ${esc(st.connection)}). This page refreshes automatically.</p>`;
-    }
-    body += '<p><small>Set <code>PAIRING_NUMBER</code> to use a pairing code instead of a QR code.</small></p>';
-    send(res, 200, page('Link WhatsApp', body, 5), 'text/html');
+const PAIR_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Link WhatsApp</title>
+<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1f2937;line-height:1.5}
+h1{font-size:1.5rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{border:1px solid #e5e7eb;border-radius:12px;padding:20px}.card h2{margin-top:0;font-size:1.15rem}
+.code{font-size:2rem;letter-spacing:.15em;font-weight:700;background:#f3f4f6;border-radius:8px;padding:10px 16px;display:inline-block;margin:8px 0}
+input{font-size:1rem;padding:10px;border:1px solid #d1d5db;border-radius:8px;width:100%;box-sizing:border-box}
+button{font-size:1rem;padding:10px 16px;border:0;border-radius:8px;background:#047857;color:#fff;margin-top:10px;cursor:pointer}
+button:disabled{opacity:.6}.ok{color:#047857}.warn{color:#b45309}.err{color:#b91c1c}img{max-width:100%}small{color:#6b7280}</style></head><body>
+<h1>🔗 Link WhatsApp</h1><p id="status" class="warn">Loading…</p>
+<div class="grid" id="options">
+ <div class="card"><h2>Option 1: Scan QR code</h2>
+  <p>On the bot's phone: <b>WhatsApp → Settings → Linked devices → Link a device</b>, then scan:</p>
+  <div id="qr"><small>Waiting for QR…</small></div><small>The QR refreshes automatically about every 20 seconds.</small></div>
+ <div class="card"><h2>Option 2: Pairing code</h2>
+  <p>Enter the bot's WhatsApp number with country code (no + or spaces):</p>
+  <input id="num" placeholder="254712345678" inputmode="numeric"><button id="go">Get pairing code</button>
+  <div id="codebox"></div>
+  <p><small>Then on the phone: <b>Linked devices → Link a device → Link with phone number instead</b> and type the code.</small></p></div>
+</div>
+<p><a href="/dashboard">Open dashboard →</a></p>
+<script>
+const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('botToken') || '';
+if (token) localStorage.setItem('botToken', token);
+const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+const $ = id => document.getElementById(id);
+function showCode(c){ $('codebox').innerHTML = c ? '<div class="code">'+c+'</div>' : ''; }
+async function poll(){
+  try{
+    const r = await fetch('/api/pair', { headers: H });
+    if (r.status === 401) { $('status').className='err'; $('status').textContent='Wrong or missing token: open /pair?token=YOUR_API_TOKEN'; return; }
+    const d = await r.json();
+    if (d.linked) { $('status').className='ok'; $('status').textContent='✅ WhatsApp is linked as ' + (d.user && d.user.id || ''); $('options').style.display='none'; return; }
+    $('status').className='warn'; $('status').textContent='Not linked yet (connection: ' + d.connection + ')';
+    $('qr').innerHTML = d.qrImage ? '<img src="'+d.qrImage+'" alt="QR code">' : '<small>Waiting for QR…</small>';
+    if (d.pairingCode) showCode(d.pairingCode);
+  }catch(e){ $('status').textContent='Bot unreachable, retrying…'; }
+  setTimeout(poll, 4000);
 }
+$('go').onclick = async () => {
+  $('go').disabled = true; showCode(''); 
+  try{
+    const r = await fetch('/api/pair', { method:'POST', headers:H, body: JSON.stringify({ number: $('num').value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    showCode(d.pairingCode);
+  }catch(e){ $('codebox').innerHTML = '<p class="err">'+e.message+'</p>'; }
+  $('go').disabled = false;
+};
+poll();
+</script></body></html>`;
 
 function start() {
     const port = Number(process.env.PORT) || 3000;
@@ -134,11 +173,13 @@ function start() {
                 const st = runtime.state;
                 return send(res, 200, page(botConfig.get().botName, `<h2>${esc(botConfig.get().botName)}</h2>
 <p>WhatsApp: <b class="${st.connection === 'open' ? 'ok' : 'warn'}">${esc(st.connection)}</b></p>
-<p>Link WhatsApp: <code>/pair?token=YOUR_API_TOKEN</code><br>MCP endpoint: <code>/mcp</code><br>REST API: <code>/api/status</code></p>`), 'text/html');
+<p>Link WhatsApp (QR or pairing code): <a href="/pair">/pair</a><br>Dashboard: <a href="/dashboard">/dashboard</a><br>MCP endpoint: <code>/mcp</code><br>REST API: <code>/api/status</code></p>`), 'text/html');
             }
+            // public page shells; all data comes from the token-protected /api
+            if (url.pathname === '/pair') return send(res, 200, PAIR_PAGE, 'text/html');
+            if (url.pathname === '/dashboard') return send(res, 200, fs.readFileSync(path.join(__dirname, 'dashboard.html'), 'utf8'), 'text/html');
             if (!authorized(req, url)) return send(res, 401, { error: 'Unauthorized: send Authorization: Bearer <API_TOKEN>' });
 
-            if (url.pathname === '/pair') return await handlePair(res);
             if (url.pathname === '/mcp') return await handleMcp(req, res);
 
             for (const [method, re, fn] of routes) {

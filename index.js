@@ -76,6 +76,7 @@ function restoreSessionFromEnv() {
 }
 
 let loggedOut = false
+let askedNumber = false
 const pairingNumber = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '')
 const rl = process.stdin.isTTY ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null
 const question = (text) => new Promise((resolve) => rl.question(text, resolve))
@@ -187,30 +188,27 @@ async function startBot() {
     sock.public = true
     sock.serializeM = (m) => smsg(sock, m, store)
 
-    // ---- linking: pairing code (PAIRING_NUMBER or terminal prompt) or QR ------------------------
-    if (!sock.authState.creds.registered) {
+    // ---- linking: QR code AND pairing code are both available until the bot is linked -------------
+    //  - QR: printed in the terminal/logs and shown at /pair?token=...
+    //  - Pairing code: PAIRING_NUMBER env, the terminal prompt, the /pair page form, POST /api/pair or MCP
+    runtime.state.registered = !!sock.authState.creds.registered
+    if (!runtime.state.registered) {
         let number = pairingNumber
-        if (!number && rl) {
-            const answer = await question(chalk.greenBright('Type your WhatsApp number for a pairing code (e.g. 254712345678), or press Enter to use a QR code: '))
+        if (!number && rl && !askedNumber) {
+            askedNumber = true
+            const answer = await question(chalk.greenBright('Type your WhatsApp number for a pairing code (e.g. 254712345678), or press Enter to scan the QR code: '))
             number = String(answer || '').replace(/[^0-9]/g, '')
         }
         if (number) {
-            if (!PhoneNumber('+' + number).isValid()) {
-                console.log(chalk.red('Invalid phone number. Use full international format without + or spaces, e.g. 254712345678.'))
-            } else {
-                setTimeout(async () => {
-                    try {
-                        let code = await sock.requestPairingCode(number)
-                        code = code?.match(/.{1,4}/g)?.join('-') || code
-                        runtime.state.pairingCode = code
-                        console.log(chalk.black(chalk.bgGreen('Your Pairing Code :')), chalk.white(code))
-                        console.log(chalk.yellow('WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead → enter the code.'))
-                        console.log(chalk.yellow('Or open /pair?token=<API_TOKEN> on your bot URL.'))
-                    } catch (error) {
-                        console.error('Error requesting pairing code:', error.message)
-                    }
-                }, 3000)
-            }
+            setTimeout(async () => {
+                try {
+                    const code = await runtime.requestPairing(number)
+                    console.log(chalk.black(chalk.bgGreen('Your Pairing Code :')), chalk.white(code))
+                    console.log(chalk.yellow('WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead → enter the code.'))
+                } catch (error) {
+                    console.error('Error requesting pairing code:', error.message)
+                }
+            }, 3000)
         }
     }
 
@@ -218,16 +216,21 @@ async function startBot() {
     let presenceTimer = null
     sock.ev.on('connection.update', async (s) => {
         const { connection, lastDisconnect, qr } = s
-        if (qr && !pairingNumber) {
+        if (qr) {
             runtime.state.qr = qr
-            console.log(chalk.yellow('Scan this QR in WhatsApp → Linked devices (or open /pair?token=<API_TOKEN>):'))
-            require('qrcode-terminal').generate(qr, { small: true })
+            runtime.state.qrAt = Date.now()
+            if (!runtime.state.pairingCode) {
+                console.log(chalk.yellow('Scan this QR in WhatsApp → Linked devices, or get a pairing code at /pair?token=<API_TOKEN>:'))
+                require('qrcode-terminal').generate(qr, { small: true })
+            }
         }
         if (connection) runtime.state.connection = connection
         if (connection === 'open') {
             loggedOut = false
+            runtime.state.registered = true
             runtime.state.qr = null
             runtime.state.pairingCode = null
+            runtime.state.pairingNumber = null
             runtime.state.user = sock.user
             runtime.state.connectedAt = Date.now()
             const c = botConfig.get()
@@ -259,6 +262,8 @@ async function startBot() {
             const statusCode = lastDisconnect?.error?.output?.statusCode
             if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
                 loggedOut = true
+                runtime.state.registered = false
+                runtime.state.user = null
                 try {
                     for (const f of fs.readdirSync(SESSION_DIR)) fs.rmSync(path.join(SESSION_DIR, f), { recursive: true, force: true })
                 } catch { }
@@ -298,6 +303,17 @@ async function startBot() {
 
     return sock
 }
+
+// Flush chat history / AI memory / store on shutdown (Heroku & Railway send SIGTERM on redeploy)
+function shutdown(sig) {
+    console.log(`${sig} received, saving data...`)
+    try { chatLog.flush() } catch { }
+    try { require('./lib/ai').flush() } catch { }
+    try { store.writeToFile() } catch { }
+    process.exit(0)
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
 
 httpServer.start()
 startBot().catch((error) => {

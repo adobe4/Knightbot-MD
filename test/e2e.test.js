@@ -187,6 +187,65 @@ const CUST = '254700000001@s.whatsapp.net';
     assert.equal(saved.activeBusiness, 'glow-salon');
     console.log('✔ config persisted to', path.join(dataDir, 'botconfig.json'));
 
+    // --- linking: QR + pairing code ---
+    runtime.state.connection = 'connecting'; runtime.state.registered = false; runtime.state.qr = 'TEST-QR-DATA';
+    sock.requestPairingCode = async n => { assert.equal(n, '254712345678'); return 'ABCD1234'; };
+    let pair = await (await fetch(base + '/api/pair', { headers: H })).json();
+    assert.equal(pair.linked, false); assert.ok(pair.qrImage.startsWith('data:image/png;base64,'), 'QR image available');
+    const pc = await (await fetch(base + '/api/pair', { method: 'POST', headers: H, body: JSON.stringify({ number: '+254 712 345 678' }) })).json();
+    assert.equal(pc.pairingCode, 'ABCD-1234');
+    assert.equal((await fetch(base + '/api/pair', { method: 'POST', headers: H, body: JSON.stringify({ number: '12' }) })).status, 400);
+    const viaMcp = await call('get_link_status', {});
+    assert.equal(viaMcp.pairingCode, 'ABCD-1234'); assert.equal(viaMcp.qrAvailable, true);
+    pair = await (await fetch(base + '/api/pair', { headers: H })).json();
+    assert.ok(pair.qrImage && pair.pairingCode, 'QR and code shown together');
+    runtime.state.connection = 'open'; runtime.state.registered = true;
+    await assert.rejects(runtime.requestPairing('254712345678'), /already linked/);
+    console.log('✔ linking: QR image + pairing code (REST, MCP, validation)');
+
+    // --- pages ---
+    for (const pg of ['/pair', '/dashboard', '/']) {
+        const rr = await fetch(base + pg);
+        assert.equal(rr.status, 200, pg); assert.match(rr.headers.get('content-type'), /text\/html/);
+    }
+    assert.match(await (await fetch(base + '/dashboard')).text(), /API token/);
+    console.log('✔ /pair, /dashboard pages served');
+
+    // --- exports ---
+    const cfgExp = await (await fetch(base + '/api/export/config', { headers: H })).json();
+    const restored = JSON.parse(require('zlib').gunzipSync(Buffer.from(cfgExp.BOT_CONFIG, 'base64')).toString());
+    assert.equal(restored.prefix, '#');
+    console.log('✔ BOT_CONFIG export');
+
+    // --- new MCP tools exist ---
+    const tools2 = (await mcp('tools/list', {})).result.tools.map(t => t.name);
+    for (const t of ['get_link_status', 'request_pairing_code', 'get_message_media']) assert.ok(tools2.includes(t), t);
+    const mm = (await mcp('tools/call', { name: 'get_message_media', arguments: { messageId: 'nope' } })).result;
+    assert.ok(mm.isError);
+    await call('set_ai_provider', { transcriptionProvider: 'groq', transcriptionApiKey: 'gsk_x', vision: false });
+    assert.equal(botConfig.get().ai.transcription.provider, 'groq'); assert.equal(botConfig.get().ai.vision, false);
+    console.log('✔ MCP: get_link_status, request_pairing_code, get_message_media, transcription settings');
+
+    // --- legacy .chatbot on in a group -> no double reply ---
+    aiCalls = [];
+    botConfig.update({ autoReply: { enabled: true, mode: 'ai', groups: true, cooldownSeconds: 0 } });
+    const ugd = path.join(repo, 'data/userGroupData.json');
+    const ugdOrig = fs.readFileSync(ugd, 'utf8');
+    try {
+        const d = JSON.parse(ugdOrig); d.chatbot = { ...(d.chatbot || {}), [g]: true }; fs.writeFileSync(ugd, JSON.stringify(d));
+        const took = await autoReply.handleIncoming(sock, { key: { remoteJid: g, participant: CUST, id: 'G3', fromMe: false }, message: { extendedTextMessage: { text: '@bot hi', contextInfo: { mentionedJid: ['15559998888@s.whatsapp.net'] } } } });
+        assert.equal(took, false, 'legacy chatbot group skipped');
+    } finally { fs.writeFileSync(ugd, ugdOrig); }
+    console.log('✔ no double reply where the old .chatbot is on');
+
+    // --- persistence ---
+    chatLog.flush(); ai.flush();
+    const savedChats = JSON.parse(fs.readFileSync(path.join(dataDir, 'chatlog.json'), 'utf8'));
+    assert.ok(savedChats.some(c => c.jid === CUST && c.messages.length > 0));
+    const savedMem = JSON.parse(fs.readFileSync(path.join(dataDir, 'ai_memory.json'), 'utf8'));
+    assert.ok(savedMem[CUST]?.length > 0);
+    console.log('✔ chat history + AI memory saved to disk');
+
     server.close();
     console.log('\nALL TESTS PASSED');
     process.exit(0);
