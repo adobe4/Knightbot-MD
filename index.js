@@ -75,6 +75,14 @@ function restoreSessionFromEnv() {
     }
 }
 
+/** One-tap link to the Vin Bot app, already logged in to this bot. Sent only to the owner's own chat. */
+function appLinkText(c) {
+    const base = runtime.publicUrl()
+    if (!base) return ''
+    const q = new URLSearchParams({ url: base, token: httpServer.API_TOKEN, name: c.botName }).toString()
+    return `\n\n*Manage your bot:*\n${runtime.MANAGER_URL}/?${q}#/home\n\nThis link logs you in. Don't share it.`
+}
+
 let loggedOut = false
 let askedNumber = false
 const pairingNumber = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '')
@@ -248,7 +256,7 @@ async function startBot() {
                     `💬 Auto-reply: ${c.autoReply.enabled ? `ON (${c.autoReply.mode})` : 'OFF'}\n` +
                     `🧠 AI: ${ai.provider} / ${ai.model} ${ai.apiKey ? '✅' : '❌ no API key'}\n` +
                     `🏢 Business: ${c.businesses[c.activeBusiness]?.name}\n\n` +
-                    `Type *${c.prefix}bizmenu* for business commands.`
+                    `Type *${c.prefix}bizmenu* for business commands.` + appLinkText(c)
             }).catch(() => { })
 
             clearInterval(presenceTimer)

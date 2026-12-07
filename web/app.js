@@ -706,7 +706,7 @@ V.deploy = () => {
     </div></details></div>
     <div class="sec"><h2>2. Choose a host</h2></div><div class="card rows" id="hosts"></div>
     <pre class="out" id="dOut" hidden style="margin-top:12px"></pre>
-    ${section('3. After it is running', `<div class="field"><ol class="steps"><li>Wait until the host says it is running</li><li>Copy your app's https:// link from the host</li><li>Tap the button below and paste the link. The API token is already filled in.</li></ol></div><div class="field"><button class="btn block" id="dAdd" type="button">Connect my new bot</button></div>`)}`;
+    ${section('3. After it is running', `<div class="field"><ol class="steps"><li>Wait until the host says it is live (about 5 minutes)</li><li>The bot sends you a WhatsApp message with a <b>Manage your bot</b> link</li><li>Tap it: your dashboard opens, already logged in</li></ol></div><div class="field"><button class="btn ghost block" id="dAdd" type="button">No message? Connect it by hand</button></div>`)}`;
   const collect = () => {
     const env = {};
     for (const f of ENV_FIELDS) { const v = val('e_' + f.k); env[f.k] = f.bool ? String(!!v) : (v || '').trim(); }
@@ -735,9 +735,9 @@ function hostsHtml(st) {
   const open = (href, label = 'Deploy') => `<a class="btn sm" href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
   const btn = (attr, label) => `<button class="btn ghost sm" ${attr} type="button">${label}</button>`;
   return (miss.length ? `<div class="row"><div class="txt"><small style="color:var(--amber)">Fill in: ${miss.join(', ')}</small></div></div>` : '') +
-    H('H', 'Heroku', paid('From $5/mo'), 'Every value is filled in. Most reliable.', open(heroku)) +
-    H('K', 'Koyeb', free, 'Values filled in. Sleeps after 1 hour without visits.', open(koyeb)) +
-    H('R', 'Render', free, 'Asks for each value. Sleeps after 15 min without visits.', btn('data-copy="env"', 'Copy values') + open(render)) +
+    H('R', 'Render', free + ' <span class="tag">Recommended</span>', 'Free, no card needed. Sign in with GitHub, then paste your session ID and number when asked.', btn('data-copy="sid"', 'Copy session ID') + open(render)) +
+    H('K', 'Koyeb', free, 'Values filled in for you.', open(koyeb)) +
+    H('H', 'Heroku', paid('From $5/mo'), 'Values filled in for you. Most reliable.', open(heroku)) +
     H('R', 'Railway', paid('Trial, then ~$5/mo'), 'Deploy from GitHub, then paste the values in Variables, Raw editor.', btn('data-copy="env"', 'Copy values') + open('https://railway.com/new', 'Open')) +
     H('HF', 'Hugging Face', free, 'New Docker Space, add the values as Secrets, plus PORT=7860.', btn('data-copy="hf"', 'Copy values') + open('https://huggingface.co/new-space?sdk=docker', 'Open')) +
     H('VM', 'Oracle or Google Cloud', free, 'Always-free virtual machine that never sleeps.', btn('data-show="vps"', 'Commands')) +
@@ -746,7 +746,7 @@ function hostsHtml(st) {
 function scripts(st) {
   const env = dotenv(st), dir = st.appName;
   return {
-    env, hf: env + '\nPORT=7860',
+    env, hf: env + '\nPORT=7860', sid: st.env.SESSION_ID || '',
     vps: `# 1. Install Docker (skip if installed)\ncurl -fsSL https://get.docker.com | sh\n\n# 2. Get Vin Bot\ngit clone -b ${st.branch} ${st.repo} ${dir} && cd ${dir}\ncat > .env <<'EOF'\n${env}\nEOF\n\n# 3. Build and run (restarts by itself)\ndocker build -t vin-bot .\ndocker run -d --name ${dir} --restart unless-stopped --env-file .env -p 3000:3000 \\\n  -v ${dir}-data:/app/data -v ${dir}-session:/app/session vin-bot\n\n# 4. Free https address for the app\ndocker run -d --name ${dir}-tunnel --restart unless-stopped --network host cloudflare/cloudflared tunnel --url http://localhost:3000\ndocker logs ${dir}-tunnel 2>&1 | grep -o 'https://[^ ]*trycloudflare.com'`,
     docker: `docker run -d --name ${dir} --restart unless-stopped -p 3000:3000 \\\n  -v ${dir}-data:/app/data -v ${dir}-session:/app/session \\\n` + envPairs(st, false).map(([k, v]) => `  -e ${k}=${JSON.stringify(v)} \\`).join('\n') + `\n  $(docker build -q ${st.repo}.git#${st.branch})`
   };

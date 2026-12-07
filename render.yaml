@@ -1,5 +1,5 @@
 # Render Blueprint for Vin Bot: https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD
-# Values marked sync:false are asked for on the deploy screen.
+# Render asks for the values marked sync:false. Everything else can be changed later in the Vin Bot app.
 services:
   - type: web
     name: vin-bot
@@ -7,31 +7,13 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: SESSION_ID
+        sync: false
       - key: OWNER_NUMBER
         sync: false
       - key: API_TOKEN
         generateValue: true
       - key: BOT_NAME
         value: Vin Bot
-      - key: PAIRING_NUMBER
-        sync: false
-      - key: AI_PROVIDER
-        value: anthropic
-      - key: AI_API_KEY
-        sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: BUSINESS_NAME
-        sync: false
-      - key: BUSINESS_INSTRUCTIONS
-        sync: false
-      - key: TIMEZONE
-        value: UTC
-      - key: PREFIX
-        value: "."
       - key: AUTO_STATUS_VIEW
         value: "true"
-      - key: SESSION_ID
-        sync: false
-      - key: BOT_CONFIG
-        sync: false

@@ -205,6 +205,14 @@ function start() {
             send(res, status, { error: e.message });
         }
     });
+    // Free hosts (Render, Koyeb, Hugging Face) put an app to sleep when nobody visits it, which would
+    // disconnect WhatsApp. Visiting our own public address every 10 minutes keeps it awake.
+    if (process.env.KEEP_ALIVE !== 'false') {
+        setInterval(() => {
+            const u = runtime.publicUrl();
+            if (/^https:\/\//.test(u)) fetch(u + '/health').catch(() => { });
+        }, 10 * 60 * 1000).unref();
+    }
     server.listen(port, '0.0.0.0', () => {
         console.log(`🌐 Control server on port ${port}  (MCP: /mcp, REST: /api, pairing: /pair)`);
         if (!process.env.API_TOKEN) console.log(`🔑 API token (set API_TOKEN to choose your own): ${API_TOKEN}`);
