@@ -143,6 +143,9 @@ async function startBot() {
                         autoReply.noteHumanReply(jid)
                     }
                 } else if (chatUpdate.type === 'notify' && isRecent) {
+                    const pr = botConfig.get().presence
+                    if (pr.autoRead) sock.readMessages([mek.key]).catch(() => { })
+                    if (pr.typing || pr.recording) sock.sendPresenceUpdate(pr.recording ? 'recording' : 'composing', jid).catch(() => { })
                     await autoReply.handleIncoming(sock, mek)
                 }
 
@@ -279,20 +282,22 @@ async function startBot() {
     const antiCallNotified = new Set()
     sock.ev.on('call', async (calls) => {
         try {
-            const { readState: readAnticallState } = require('./commands/anticall')
-            if (!readAnticallState().enabled) return
+            const ac = botConfig.get().antiCall
+            if (!ac.enabled) return
             for (const call of calls) {
                 const callerJid = call.from || call.peerJid || call.chatId
                 if (!callerJid) continue
                 try {
                     if (typeof sock.rejectCall === 'function' && call.id) await sock.rejectCall(call.id, callerJid)
                 } catch { }
+                if (call.status && call.status !== 'offer') continue
+                runtime.bump('callsRejected')
                 if (!antiCallNotified.has(callerJid)) {
                     antiCallNotified.add(callerJid)
                     setTimeout(() => antiCallNotified.delete(callerJid), 60000)
-                    await sock.sendMessage(callerJid, { text: '📵 Anticall is enabled. Your call was rejected and you will be blocked.' }).catch(() => { })
+                    if (ac.message) await sock.sendMessage(callerJid, { text: ac.message }).catch(() => { })
                 }
-                setTimeout(() => sock.updateBlockStatus(callerJid, 'block').catch(() => { }), 800)
+                if (ac.block) setTimeout(() => sock.updateBlockStatus(callerJid, 'block').catch(() => { }), 800)
             }
         } catch { }
     })

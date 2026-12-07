@@ -5,18 +5,18 @@
 <p align="center"><b>WhatsApp business bot</b> with AI auto-replies, AI-agent control (MCP), auto status view &amp; like, anti-delete, anti-view-once, and a mobile app to run it all.</p>
 
 <p align="center">
-  <a href="https://vin-bot.vercel.app"><img src="https://img.shields.io/badge/📱_Open_the_Vin_Bot_app-6d28d9?style=for-the-badge" alt="Open the Vin Bot app"></a>
-  <a href="https://vin-bot.vercel.app/#/link"><img src="https://img.shields.io/badge/🔗_Link_WhatsApp_(QR_%2F_pairing_code)-16a34a?style=for-the-badge" alt="Link WhatsApp"></a>
-  <a href="https://vin-bot.vercel.app/#/deploy"><img src="https://img.shields.io/badge/🚀_Deploy_builder-4f46e5?style=for-the-badge" alt="Deploy builder"></a>
+  <a href="https://vin-bot.vercel.app"><img src="https://img.shields.io/badge/Open_the_app-0a0a0a?style=for-the-badge" alt="Open the Vin Bot app"></a>
+  <a href="https://vin-bot.vercel.app/#/connect"><img src="https://img.shields.io/badge/Pair_WhatsApp-0a0a0a?style=for-the-badge" alt="Pair WhatsApp"></a>
+  <a href="https://vin-bot.vercel.app/#/deploy"><img src="https://img.shields.io/badge/Deploy_builder-0a0a0a?style=for-the-badge" alt="Deploy builder"></a>
 </p>
 
 ---
 
-## 🚀 One-click deploy
+## One-click deploy
 
 Each button opens the host with the repo selected and a form for the environment variables, so you can edit every value before deploying. The only required ones are **`OWNER_NUMBER`** (your WhatsApp number) and **`API_TOKEN`** (generated for you on Heroku and Render).
 
-> 💡 Prefer filling the form once? The **[Deploy builder](https://vin-bot.vercel.app/#/deploy)** in the app takes your settings and opens Heroku or Koyeb with every value already filled in. It also gives you ready-made variables for Railway, Render and Hugging Face, and commands for a VPS or Docker.
+> Prefer filling the form once? The **[Deploy builder](https://vin-bot.vercel.app/#/deploy)** in the app takes your settings and opens Heroku or Koyeb with every value already filled in. It also gives you ready-made variables for Railway, Render and Hugging Face, and commands for a VPS or Docker.
 
 | Host | Button | Cost | Notes |
 |---|---|---|---|
@@ -24,10 +24,10 @@ Each button opens the host with the repo selected and a form for the environment
 | **Render** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adobe4/Knightbot-MD) | **free** | Uses `render.yaml` and asks for each value. Free services sleep after 15 min with no traffic (see *Keep it awake*). |
 | **Koyeb** | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/adobe4/Knightbot-MD&branch=main&name=vin-bot&ports=3000;http;/&env[OWNER_NUMBER]=&env[API_TOKEN]=&env[BOT_NAME]=Vin%20Bot&env[AI_PROVIDER]=anthropic&env[AI_API_KEY]=) | **free** | Docker build, variables editable on the deploy screen. The free instance sleeps after 1 h with no traffic. |
 | **Railway** | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) | trial credit, then ~$5/mo | Always on. *Deploy from GitHub repo* → pick this repo → *Variables → Raw Editor* and paste the variables from the Deploy builder. |
-| **Hugging Face Spaces** | [![Open in Spaces](https://img.shields.io/badge/🤗_Deploy_to_Spaces-ff9d00?style=flat-square)](https://huggingface.co/new-space?sdk=docker) | **free** | Docker Space. Import this repo, add the variables as *Secrets*, plus `PORT=7860`. |
+| **Hugging Face Spaces** | [![Open in Spaces](https://img.shields.io/badge/Deploy_to_Spaces-0a0a0a?style=flat-square)](https://huggingface.co/new-space?sdk=docker) | **free** | Docker Space. Import this repo, add the variables as *Secrets*, plus `PORT=7860`. |
 | **Oracle Cloud** | [Always Free VM](https://www.oracle.com/cloud/free/) | **free forever** | ARM VM that never sleeps: the best free option. Use the VPS commands below. |
 | **Google Cloud** | [e2-micro free tier](https://cloud.google.com/free) | **free forever** | Small VM that never sleeps. Use the VPS commands below. |
-| **Any VPS / PC** | [VPS commands](#-vps-or-your-pc-docker) | from ~$4/mo | DigitalOcean, Hetzner, Contabo, a Raspberry Pi, your laptop… |
+| **Any VPS / PC** | [VPS commands](#vps-or-your-pc-docker) | from ~$4/mo | DigitalOcean, Hetzner, Contabo, a Raspberry Pi, your laptop… |
 
 > The buttons deploy the **`main`** branch. If you are reading this on another branch, merge it into `main` first (or set the branch in the Deploy builder).
 
@@ -40,7 +40,7 @@ Each button opens the host with the repo selected and a form for the environment
 
 **Keep it awake (free hosts):** a bot only answers while it runs. On Render, Koyeb and Hugging Face, add a free uptime monitor (for example UptimeRobot or cron-job.org) that opens `https://<your-app>/health` every 5 minutes. Oracle Cloud, Google Cloud, Railway and paid Heroku dynos don't sleep.
 
-## 📱 The Vin Bot app
+## The Vin Bot app
 
 **[vin-bot.vercel.app](https://vin-bot.vercel.app)** is an installable mobile app (PWA). Open it on your phone and choose *Add to Home Screen*: it opens full screen like a normal app.
 
@@ -58,7 +58,7 @@ Every bot also serves the same app itself, at `https://<your-bot>/` (and `/dashb
 
 The Vercel app talks to your bot straight from your browser, so the bot needs an **`https://`** address (every host above gives you one; on a VPS use the Cloudflare Tunnel or Caddy line below). To host the app yourself, deploy the `web/` folder to any static host (on Vercel: *Root Directory* = `web`).
 
-## 🖥️ VPS or your PC (Docker)
+## VPS or your PC (Docker)
 
 ```bash
 curl -fsSL https://get.docker.com | sh          # install Docker (skip if you have it)
@@ -75,17 +75,17 @@ docker logs vin-bot-tunnel 2>&1 | grep -o 'https://[^ ]*trycloudflare.com'
 
 The quick tunnel address changes when the tunnel restarts. For a fixed one, use a named Cloudflare Tunnel or put Caddy in front with your own domain: `caddy reverse-proxy --from bot.example.com --to :3000`.
 
-## ✨ Features
+## Features
 
-- 🔗 **Link with a QR code or a pairing code**, from the app, the bot's `/pair` page, the logs or an AI agent
-- 📱 **Mobile app** to manage and deploy your bots
-- 🎤 **Understands voice notes** (transcription) and 📷 **images** sent by customers
-- 💬 **Automatic customer replies** by the built-in AI (your API key), by **any external AI agent** over **MCP** / REST / webhook, or by keyword rules
-- 🏢 **Several businesses**, each with its own AI instructions, FAQs and opening hours; a chat can use a specific business
-- 🧩 **MCP server** built in: Claude, ChatGPT, Cursor, n8n or your own agent can manage the bot and answer customers
-- 👀 **Auto status view** and **auto status like**, with a configurable or random emoji
-- 🗑️ **Anti-delete** and 👁️ **anti-view-once**, sent to you or back into the chat
-- 🔣 **Change the prefix**, ⏸️ **human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD)
+- **Link with a QR code or a pairing code**, from the app, the bot's `/pair` page, the logs or an AI agent
+- **Mobile app** to manage and deploy your bots
+- **Understands voice notes** (transcription) and **images** sent by customers
+- **Automatic customer replies** by the built-in AI (your API key), by **any external AI agent** over **MCP** / REST / webhook, or by keyword rules
+- **Several businesses**, each with its own AI instructions, FAQs and opening hours; a chat can use a specific business
+- **MCP server** built in: Claude, ChatGPT, Cursor, n8n or your own agent can manage the bot and answer customers
+- **Auto status view** and **auto status like**, with a configurable or random emoji
+- **Anti-delete** and **anti-view-once**, sent to you or back into the chat
+- **Change the prefix**, ⏸**human takeover** (the bot pauses in a chat when you reply yourself), business hours / away message, always online, anticall, PM blocker, plus 100+ group and fun commands from [Knightbot-MD](https://github.com/mruniquehacker/Knightbot-MD)
 
 Built on [Baileys](https://github.com/WhiskeySockets/Baileys) and Knightbot-MD.
 
@@ -183,7 +183,7 @@ With `.autoreply media on` (the default), voice notes are transcribed and images
 
 ## 4. App and web dashboard
 
-See **[The Vin Bot app](#-the-vin-bot-app)** above: use [vin-bot.vercel.app](https://vin-bot.vercel.app), or `https://<your-bot>/` on the bot itself, and log in with your API token. Send `.app` to the bot for a one-tap login link.
+See **[The Vin Bot app](#the-vin-bot-app)** above: use [vin-bot.vercel.app](https://vin-bot.vercel.app), or `https://<your-bot>/` on the bot itself, and log in with your API token. Send `.app` to the bot for a one-tap login link.
 
 Chat history and AI memory are saved in `data/` and survive restarts.
 
@@ -284,11 +284,11 @@ This runs an end-to-end test with a fake WhatsApp connection (REST, MCP, auto-re
 - [Baileys](https://github.com/WhiskeySockets/Baileys)
 - [TechGod143](https://github.com/TechGod143) and [Dgxeon](https://github.com/Dgxeon) for the pair code
 
-## ⚠️ Important warning
+## Important warning
 
 This is **not** an official WhatsApp product. It uses the unofficial WhatsApp Web protocol, which WhatsApp may treat as automation, so **your number can be banned**, especially for bulk or unsolicited messages. Use a number you can afford to lose, reply only to people who message you, and don't spam. For guaranteed compliance at scale, use the official WhatsApp Business Platform (Cloud API). The developers are not responsible for bans or misuse.
 
-## 📝 Legal
+## Legal
 
 - Not affiliated with, authorized, maintained, sponsored or endorsed by WhatsApp or its affiliates.
 - Do not use this bot to send bulk messages, spam, or for illegal purposes.

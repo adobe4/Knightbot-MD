@@ -64,8 +64,16 @@ function buildMcpServer() {
         antiViewOnce: z.boolean().optional().describe('Save view-once photos/videos'),
         antiViewOnceSendTo: z.enum(['owner', 'chat']).optional(),
         alwaysOnline: z.boolean().optional(),
+        alwaysTyping: z.boolean().optional().describe('Show "typing…" to people who message you'),
+        alwaysRecording: z.boolean().optional().describe('Show "recording audio…" to people who message you'),
+        autoRead: z.boolean().optional().describe('Mark every incoming message as read'),
+        antiCall: z.boolean().optional().describe('Reject incoming calls'),
+        antiCallBlock: z.boolean().optional().describe('Also block callers'),
+        antiCallMessage: z.string().optional().describe('Message sent to a rejected caller ("" = none)'),
+        autoReplyMessage: z.string().optional().describe('The fixed reply used in "message" mode'),
+        autoReplyMessageEveryHours: z.number().min(0).optional().describe('Message mode: send the fixed reply at most once per chat in this many hours'),
         autoReply: z.boolean().optional().describe('Turn automatic replies on/off'),
-        autoReplyMode: z.enum(['ai', 'agent', 'keywords']).optional().describe('ai = built-in AI replies; agent = queue messages for an external agent (you) to answer; keywords = FAQ rules only'),
+        autoReplyMode: z.enum(['ai', 'agent', 'keywords', 'message']).optional().describe('ai = built-in AI replies; agent = queue messages for an external agent (you) to answer; keywords = FAQ rules only; message = one fixed reply'),
         autoReplyGroups: z.boolean().optional().describe('Also reply in groups when the bot is mentioned or replied to'),
         autoReplyCooldownSeconds: z.number().min(0).max(120).optional().describe('Wait this long for more messages before replying once'),
         humanTakeoverMinutes: z.number().min(0).optional().describe('Pause the bot in a chat for N minutes after the owner replies manually (0 = never)'),
@@ -102,6 +110,12 @@ function buildMcpServer() {
     tool('request_pairing_code', 'Link WhatsApp without a QR: get an 8-character pairing code for the bot\'s phone number. The owner enters it in WhatsApp → Linked devices → Link with phone number instead.', {
         number: z.string().describe('The bot\'s WhatsApp number in international format, e.g. 254712345678')
     }, a => actions.requestPairingCode(a.number));
+
+    tool('broadcast_to_groups', 'Send one text message to every group the bot is in (one by one, with a pause between groups). Runs in the background; check progress with get_broadcast_status.', {
+        text: z.string().describe('The message to send'),
+        delaySeconds: z.number().min(2).max(60).optional().describe('Pause between groups (default 4)')
+    }, a => actions.broadcastGroups(a));
+    tool('get_broadcast_status', 'Progress of the last group broadcast.', {}, () => actions.broadcastStatus(), { readOnlyHint: true });
 
     // ---- businesses -------------------------------------------------------------------------
     tool('list_businesses', 'List business profiles (instructions sets), the active one and per-chat assignments.', {}, () => actions.listBusinesses(), { readOnlyHint: true });

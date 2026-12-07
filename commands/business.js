@@ -29,7 +29,7 @@ function menu(p) {
 
 *Auto-reply*
 ${p}autoreply on/off
-${p}autoreply mode ai | agent | keywords
+${p}autoreply mode ai | agent | keywords | message
 ${p}autoreply groups on/off
 ${p}autoreply takeover <minutes>
 ${p}autoreply delay <seconds>
@@ -228,7 +228,7 @@ async function handleBusinessCommand(sock, chatId, message, rawText, { isOwner }
                 if (a === 'media') { const v = !!onOff(args[1]); actions.updateSettings({ understandMedia: v }); await reply(`✅ Voice notes & images understood: ${yes(v)}`); break; }
                 if (a === 'ack') { const t = rest.replace(/^ack\s*/i, ''); actions.updateSettings({ agentAckMessage: /^off$/i.test(t) ? '' : t }); await reply('✅ Agent acknowledgement updated'); break; }
                 const ar = botConfig.get().autoReply;
-                await reply(`*💬 Auto-reply*\nEnabled: ${yes(ar.enabled)}\nMode: ${ar.mode}\nGroups: ${yes(ar.groups)}\nDelay: ${ar.cooldownSeconds}s\nHuman takeover: ${ar.humanTakeoverMinutes} min\n\nUsage: ${p}autoreply on/off | mode ai/agent/keywords | groups on/off | takeover <min> | delay <sec> | ack <text|off>`);
+                await reply(`*💬 Auto-reply*\nEnabled: ${yes(ar.enabled)}\nMode: ${ar.mode}\nGroups: ${yes(ar.groups)}\nDelay: ${ar.cooldownSeconds}s\nHuman takeover: ${ar.humanTakeoverMinutes} min\n\nUsage: ${p}autoreply on/off | mode ai/agent/keywords/message | groups on/off | takeover <min> | delay <sec> | ack <text|off>`);
                 break;
             }
 

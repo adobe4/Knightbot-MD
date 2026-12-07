@@ -34,6 +34,14 @@ const SETTINGS_MAP = {
     antiViewOnce: 'antiViewOnce.enabled',
     antiViewOnceSendTo: 'antiViewOnce.sendTo',
     alwaysOnline: 'alwaysOnline',
+    alwaysTyping: 'presence.typing',
+    alwaysRecording: 'presence.recording',
+    autoRead: 'presence.autoRead',
+    antiCall: 'antiCall.enabled',
+    antiCallBlock: 'antiCall.block',
+    antiCallMessage: 'antiCall.message',
+    autoReplyMessage: 'autoReply.message',
+    autoReplyMessageEveryHours: 'autoReply.messageEveryHours',
     autoReply: 'autoReply.enabled',
     autoReplyMode: 'autoReply.mode',
     autoReplyGroups: 'autoReply.groups',
@@ -53,7 +61,8 @@ const SETTINGS_MAP = {
 
 function validateSettings(s) {
     if (s.prefix !== undefined && (!s.prefix || /\s/.test(s.prefix) || s.prefix.length > 3)) throw new Error('Prefix must be 1-3 characters with no spaces');
-    if (s.autoReplyMode !== undefined && !['ai', 'agent', 'keywords'].includes(s.autoReplyMode)) throw new Error('autoReplyMode must be ai, agent or keywords');
+    if (s.autoReplyMode !== undefined && !['ai', 'agent', 'keywords', 'message'].includes(s.autoReplyMode)) throw new Error('autoReplyMode must be ai, agent, keywords or message');
+    if (s.alwaysTyping && s.alwaysRecording) throw new Error('Choose either always typing or always recording, not both');
     if (s.mode !== undefined && !['public', 'private'].includes(s.mode)) throw new Error('mode must be public or private');
     for (const k of ['antiDeleteSendTo', 'antiViewOnceSendTo']) if (s[k] !== undefined && !['owner', 'chat'].includes(s[k])) throw new Error(`${k} must be owner or chat`);
     if (s.ownerNumber !== undefined) s.ownerNumber = String(s.ownerNumber).replace(/[^0-9]/g, '');
@@ -220,6 +229,33 @@ const actions = {
         const code = await runtime.requestPairing(number);
         return { pairingCode: code, howTo: 'WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead → enter the code' };
     },
+
+    /** Log the bot out of WhatsApp; the session is wiped and a new QR / pairing code becomes available. */
+    async unlink() {
+        const sock = runtime.getSock();
+        await sock.logout().catch(() => { });
+        return { ok: true, message: 'Unlinked. A new QR code will appear in a few seconds.' };
+    },
+
+    /** Send one message to every group the bot is in, one by one with a pause (runs in the background). */
+    async broadcastGroups({ text, delaySeconds = 4 } = {}) {
+        if (!text || !String(text).trim()) throw new Error('text is required');
+        if (runtime.state.broadcast?.running) throw new Error('A broadcast is already running');
+        const sock = runtime.getSock();
+        const groups = Object.values(await sock.groupFetchAllParticipating())
+            .filter(g => !(g.announce && !g.participants?.find(p => p.id?.split(':')[0].split('@')[0] === sock.user.id.split(':')[0] && p.admin)));
+        const b = runtime.state.broadcast = { running: true, total: groups.length, sent: 0, failed: 0, startedAt: new Date().toISOString(), text: String(text).slice(0, 200) };
+        const wait = Math.max(2, Math.min(60, Number(delaySeconds) || 4)) * 1000;
+        (async () => {
+            for (const g of groups) {
+                try { await sock.sendMessage(g.id, { text: String(text) }); b.sent++; runtime.bump('broadcastsSent'); } catch { b.failed++; }
+                await new Promise(r => setTimeout(r, wait));
+            }
+            b.running = false; b.finishedAt = new Date().toISOString();
+        })();
+        return { started: true, groups: groups.length, secondsEstimate: Math.round(groups.length * wait / 1000) };
+    },
+    broadcastStatus() { return runtime.state.broadcast || { running: false, total: 0, sent: 0, failed: 0 }; },
 
     /** SESSION_ID for hosts that wipe the disk (Heroku). Secret: gives full access to the WhatsApp account. */
     exportSession() {

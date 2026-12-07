@@ -1,23 +1,12 @@
-const fs = require('fs');
-
-const ANTICALL_PATH = './data/anticall.json';
+// Anti-call now lives in the central bot config (Bot settings in the app, or .anticall on/off).
+const botConfig = require('../lib/botConfig');
 
 function readState() {
-    try {
-        if (!fs.existsSync(ANTICALL_PATH)) return { enabled: false };
-        const raw = fs.readFileSync(ANTICALL_PATH, 'utf8');
-        const data = JSON.parse(raw || '{}');
-        return { enabled: !!data.enabled };
-    } catch {
-        return { enabled: false };
-    }
+    return { enabled: !!botConfig.get().antiCall.enabled };
 }
 
 function writeState(enabled) {
-    try {
-        if (!fs.existsSync('./data')) fs.mkdirSync('./data', { recursive: true });
-        fs.writeFileSync(ANTICALL_PATH, JSON.stringify({ enabled: !!enabled }, null, 2));
-    } catch {}
+    botConfig.set('antiCall.enabled', !!enabled);
 }
 
 async function anticallCommand(sock, chatId, message, args) {
